@@ -1,1 +1,72 @@
 
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WASTAMA CHAT</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>WASTAMA CHAT</h1>
+      <p>Chat met je vrienden.</p>
+    </header>
+
+    <main>
+      <section id="auth-section" class="panel">
+        <h2>Welkom bij WASTAMA CHAT</h2>
+        <input id="username" placeholder="Gebruikersnaam" autocomplete="username">
+        <input id="email" type="email" placeholder="E-mailadres" autocomplete="email">
+        <input id="password" type="password" placeholder="Wachtwoord" autocomplete="current-password">
+        <div class="actions">
+          <button id="signup-btn">Account maken</button>
+          <button id="login-btn" class="secondary">Inloggen</button>
+        </div>
+        <p id="auth-message" class="message"></p>
+      </section>
+
+      <section id="chat-section" hidden>
+        <aside class="panel sidebar">
+          <div class="profile-row">
+            <div>
+              <strong id="my-username"></strong>
+              <p>Mijn account</p>
+            </div>
+            <button id="logout-btn" class="secondary small">Uitloggen</button>
+          </div>
+
+          <h3>Vrienden zoeken</h3>
+          <input id="search-user" placeholder="Zoek op gebruikersnaam">
+          <div id="search-results"></div>
+
+          <h3>Vriendschapsverzoeken</h3>
+          <div id="requests-list"></div>
+
+          <h3>Mijn vrienden</h3>
+          <div id="friends-list"></div>
+        </aside>
+
+        <section class="panel conversation">
+          <div id="conversation-title">
+            <h2>Jouw gesprekken</h2>
+            <p>Kies een vriend om te chatten.</p>
+          </div>
+
+          <div id="messages"></div>
+
+          <form id="message-form" hidden>
+            <input id="message-input" placeholder="Typ een bericht..." maxlength="2000" autocomplete="off">
+            <button type="submit">Versturen</button>
+          </form>
+        </section>
+      </section>
+    </main>
+    <footer>WASTAMA CHAT · © 2026</footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
