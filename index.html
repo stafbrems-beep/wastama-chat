@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -31,10 +30,13 @@
       <section id="chat-section" hidden>
         <aside class="panel sidebar">
           <div class="profile-row">
-            <div>
-              <strong id="my-username"></strong>
-              <p>Mijn account</p>
-            </div>
+            <button id="profile-button" class="profile-button">
+              <span id="my-avatar" class="avatar avatar-large">?</span>
+              <span class="profile-info">
+                <strong id="my-username"></strong>
+                <small>Mijn account · Bewerken</small>
+              </span>
+            </button>
             <button id="logout-btn" class="secondary small">Uitloggen</button>
           </div>
 
@@ -47,15 +49,33 @@
 
           <h3>Mijn vrienden</h3>
           <div id="friends-list"></div>
+
+          <h3>Groepsgesprekken</h3>
+          <div id="groups-list"></div>
+
+          <button id="show-group-form" class="secondary group-create-button">
+            + Nieuwe groep maken
+          </button>
+
+          <form id="group-form" class="group-form" hidden>
+            <input id="group-name" placeholder="Naam van de groep" maxlength="60">
+            <p class="form-hint">Kies vrienden voor je groep:</p>
+            <div id="group-friend-options"></div>
+            <button type="submit">Groep aanmaken</button>
+            <button type="button" id="cancel-group" class="secondary">Annuleren</button>
+            <p id="group-message" class="message"></p>
+          </form>
         </aside>
 
         <section class="panel conversation">
           <div id="conversation-title">
             <h2>Jouw gesprekken</h2>
-            <p>Kies een vriend om te chatten.</p>
+            <p>Kies een vriend of groep om te chatten.</p>
           </div>
 
-          <div id="messages"></div>
+          <div id="messages">
+            <div class="empty-chat">Je berichten verschijnen hier.</div>
+          </div>
 
           <form id="message-form" hidden>
             <input id="message-input" placeholder="Typ een bericht..." maxlength="2000" autocomplete="off">
@@ -64,6 +84,26 @@
         </section>
       </section>
     </main>
+
+    <div id="profile-modal" class="modal" hidden>
+      <form id="profile-form" class="modal-card">
+        <h2>Mijn profiel</h2>
+        <div id="profile-preview" class="avatar avatar-preview">?</div>
+
+        <label for="edit-username">Gebruikersnaam</label>
+        <input id="edit-username" maxlength="30" required>
+
+        <label for="avatar-file">Profielfoto kiezen</label>
+        <input id="avatar-file" type="file" accept="image/png,image/jpeg,image/webp">
+
+        <p class="form-hint">Je profielfoto is zichtbaar voor andere gebruikers.</p>
+        <p id="profile-message" class="message"></p>
+
+        <button type="submit">Opslaan</button>
+        <button type="button" id="close-profile" class="secondary">Sluiten</button>
+      </form>
+    </div>
+
     <footer>WASTAMA CHAT · © 2026</footer>
   </div>
 
