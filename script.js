@@ -1,6 +1,6 @@
 
 const SUPABASE_URL = "https://vjijknvdgrkdrwcspdsj.supabase.co";
-const SUPABASE_KEY = "PLAK_HIER_JE_SB_PUBLISHABLE_SLEUTEL";
+const SUPABASE_KEY = "sb_publishable_OzBRyraa_HP7qflDvdmzPw_lR6PWFIV";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -67,6 +67,7 @@ async function signUp() {
   }
 
   if (data.session) {
+    await startApp();
     showMessage("auth-message", "Account aangemaakt!");
   } else {
     showMessage("auth-message", "Account aangemaakt! Je kunt nu inloggen.");
@@ -125,7 +126,6 @@ async function loadProfile() {
   $("my-username").textContent = data.username;
 }
 
-// GEBRUIKERS ZOEKEN
 async function searchUsers() {
   const query = $("search-user").value.trim();
   const results = $("search-results");
@@ -187,12 +187,12 @@ async function sendFriendRequest(userId) {
     );
 
   if (searchError) {
-    alert("Kon de vriendschap niet controleren.");
+    alert("Kon de vriendschap niet controleren: " + searchError.message);
     console.error(searchError);
     return;
   }
 
-  if (existing.length) {
+  if (existing && existing.length) {
     alert("Er bestaat al een vriendschapsverzoek of jullie zijn al vrienden.");
     return;
   }
@@ -223,7 +223,7 @@ async function loadRequests() {
 
   if (error) {
     console.error(error);
-    list.textContent = "Verzoeken laden is niet gelukt.";
+    list.textContent = "Verzoeken laden is niet gelukt: " + error.message;
     return;
   }
 
@@ -283,7 +283,7 @@ async function loadFriends() {
 
   if (error) {
     console.error(error);
-    list.textContent = "Vrienden laden is niet gelukt.";
+    list.textContent = "Vrienden laden is niet gelukt: " + error.message;
     return;
   }
 
@@ -340,7 +340,7 @@ async function loadMessages() {
 
   if (error) {
     console.error(error);
-    messages.textContent = "Berichten laden is niet gelukt.";
+    messages.textContent = "Berichten laden is niet gelukt: " + error.message;
     return;
   }
 
