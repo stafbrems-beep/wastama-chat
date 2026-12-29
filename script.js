@@ -1,6 +1,6 @@
 
 const SUPABASE_URL = "https://vjijknvdgrkdrwcspdsj.supabase.co";
-const SUPABASE_KEY = "sb_publishable_OzBRyraa_HP7qflDvdmzPw_lR6PWFIV";
+const SUPABASE_KEY = "PLAK_HIER_JE_SB_PUBLISHABLE_SLEUTEL";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -69,7 +69,7 @@ async function signUp() {
   if (data.session) {
     showMessage("auth-message", "Account aangemaakt!");
   } else {
-    showMessage("auth-message", "Account aangemaakt! Controleer je e-mail om je account te bevestigen.");
+    showMessage("auth-message", "Account aangemaakt! Je kunt nu inloggen.");
   }
 }
 
@@ -125,27 +125,43 @@ async function loadProfile() {
   $("my-username").textContent = data.username;
 }
 
+// GEBRUIKERS ZOEKEN
 async function searchUsers() {
   const query = $("search-user").value.trim();
   const results = $("search-results");
   results.replaceChildren();
 
-  if (query.length < 2) return;
+  if (!currentUser) {
+    results.textContent = "Log eerst in om gebruikers te zoeken.";
+    return;
+  }
+
+  if (query.length < 2) {
+    if (query.length === 1) {
+      results.textContent = "Typ minstens 2 tekens.";
+    }
+    return;
+  }
+
+  results.textContent = "Zoeken...";
 
   const { data, error } = await db
     .from("profiles")
     .select("id, username")
     .ilike("username", `%${query}%`)
     .neq("id", currentUser.id)
+    .order("username", { ascending: true })
     .limit(10);
 
   if (error) {
-    console.error(error);
-    results.textContent = "Zoeken is niet gelukt.";
+    console.error("WASTAMA CHAT zoekfout:", error);
+    results.textContent = "Zoeken is niet gelukt: " + error.message;
     return;
   }
 
-  if (!data.length) {
+  results.replaceChildren();
+
+  if (!data || data.length === 0) {
     results.textContent = "Geen gebruikers gevonden.";
     return;
   }
