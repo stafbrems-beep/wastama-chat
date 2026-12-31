@@ -1,4 +1,3 @@
-
 const SUPABASE_URL = "https://vjijknvdgrkdrwcspdsj.supabase.co";
 const SUPABASE_KEY = "sb_publishable_OzBRyraa_HP7qflDvdmzPw_lR6PWFIV";
 
@@ -209,16 +208,12 @@ async function deleteOwnAccount() {
       realtimeChannel = null;
     }
 
-    // Roep de beveiligde Supabase Edge Function aan.
     const { error } = await db.functions.invoke("delete-account", {
       method: "POST"
     });
 
-    if (error) {
-      throw error;
-    }
+    if (error) throw error;
 
-    // Sluit de lokale sessie af.
     await db.auth.signOut({ scope: "local" });
 
     currentUser = null;
@@ -362,7 +357,6 @@ async function saveProfile(event) {
 
   showMessage("profile-message", "Je profiel is opgeslagen!");
 }
-
 /* PROFIELFOTO VOORBEELD */
 
 $("avatar-file").addEventListener("change", () => {
@@ -553,6 +547,8 @@ async function loadRequests() {
   }
 }
 
+/* VRIENDSCHAPSVERZOEK AFHANDELEN */
+
 async function handleRequest(requestId, action) {
   const fn = action === "accept" ? "accept_friend_request" : "reject_friend_request";
   const { error } = await db.rpc(fn, { request_id: requestId });
@@ -635,17 +631,24 @@ async function loadFriends() {
 async function openPrivateChat(friend) {
   activeChat = { type: "private", id: friend.id, friend };
 
-  $("conversation-title").replaceChildren(
-    safeElement("h2", "", "Chat met " + friend.username),
+  const title = $("conversation-title");
+  const chatHeader = safeElement("div", "private-chat-header");
+  const friendAvatar = avatarElement(friend);
+  const friendInfo = safeElement("div", "private-chat-info");
+
+  friendInfo.append(
+    safeElement("h2", "", friend.username),
     safeElement("p", "", "Privégesprek")
   );
+
+  chatHeader.append(friendAvatar, friendInfo);
+  title.replaceChildren(chatHeader);
 
   $("message-form").hidden = false;
   $("message-input").focus();
   closePlusMenu();
   await loadMessages();
 }
-
 /* GROEPEN LADEN */
 
 async function loadGroups() {
