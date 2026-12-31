@@ -13,6 +13,9 @@ let profileCache = {};
 let appStartPromise = null;
 let appStartedUserId = null;
 let messageLoadVersion = 0;
+let renderedMessageIds = new Set();
+let renderedMessagesChatKey = null;
+let lastRenderedMessageDate = "";
 
 const $ = id => document.getElementById(id);
 const FILE_BUCKET = "chat-files";
@@ -154,6 +157,10 @@ async function signOut() {
   appStartedUserId = null;
   appStartPromise = null;
   messageLoadVersion++;
+  renderedMessageIds = new Set();
+  renderedMessagesChatKey = null;
+  lastRenderedMessageDate = "";
+  $("messages").replaceChildren();
 
   $("profile-modal").hidden = true;
   showAuth();
@@ -677,7 +684,7 @@ function getDateKey(dateString) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
-/* BERICHTEN LADEN */
+/* BERICHTEN LADEN — AANGEPAST */
 
 async function loadMessages() {
   if (!activeChat || !currentUser) return;
@@ -685,8 +692,17 @@ async function loadMessages() {
   const loadVersion = ++messageLoadVersion;
   const chatType = activeChat.type;
   const chatId = activeChat.id;
+  const chatKey = `${currentUser.id}:${chatType}:${chatId}`;
   const container = $("messages");
-  container.replaceChildren();
+
+  // Maak het scherm alleen leeg wanneer je naar een andere chat gaat.
+  // Bij gewone updates blijven de bestaande berichten gewoon staan.
+  if (renderedMessagesChatKey !== chatKey) {
+    container.replaceChildren();
+    renderedMessageIds = new Set();
+    lastRenderedMessageDate = "";
+    renderedMessagesChatKey = chatKey;
+  }
 
   let query = db.from("messages").select("*").order("created_at", { ascending: true });
 
@@ -705,42 +721,61 @@ async function loadMessages() {
 
   if (error) {
     console.error(error);
-    container.textContent = "Berichten laden is niet gelukt: " + error.message;
+    if (!renderedMessageIds.size) {
+      container.textContent = "Berichten laden is niet gelukt: " + error.message;
+    }
     return;
   }
 
-  if (!data.length) {
-    container.append(safeElement("div", "empty-chat", "Nog geen berichten. Begin het gesprek!"));
+  const newMessages = (data || []).filter(message =>
+    !renderedMessageIds.has(message.id)
+  );
+
+  if (!newMessages.length) {
+    if (!data?.length && !renderedMessageIds.size) {
+      container.replaceChildren();
+      container.append(safeElement("div", "empty-chat", "Nog geen berichten. Begin het gesprek!"));
+    }
     return;
   }
 
-  const ids = [...new Set(data.map(message => message.sender_id))];
+  const missingProfileIds = [...new Set(newMessages.map(message => message.sender_id))]
+    .filter(id => !profileCache[id]);
 
-  const { data: profiles } = await db
-    .from("profiles")
-    .select("id, username, avatar_url")
-    .in("id", ids);
+  if (missingProfileIds.length) {
+    const { data: profiles, error: profileError } = await db
+      .from("profiles")
+      .select("id, username, avatar_url")
+      .in("id", missingProfileIds);
+
+    if (loadVersion !== messageLoadVersion || !activeChat ||
+        activeChat.type !== chatType || activeChat.id !== chatId) return;
+
+    if (profileError) {
+      console.error("Profielen laden is niet gelukt:", profileError);
+    } else {
+      for (const profile of profiles || []) {
+        profileCache[profile.id] = profile;
+      }
+    }
+  }
 
   if (loadVersion !== messageLoadVersion || !activeChat ||
       activeChat.type !== chatType || activeChat.id !== chatId) return;
 
-  const profileMap = {};
-  for (const profile of profiles || []) {
-    profileMap[profile.id] = profile;
-    profileCache[profile.id] = profile;
-  }
+  // Verwijder alleen het tijdelijke bericht "Nog geen berichten".
+  container.querySelector(".empty-chat")?.remove();
 
-  let previousDate = "";
-
-  for (const message of data) {
+  for (const message of newMessages) {
     const dateKey = getDateKey(message.created_at);
 
-    if (dateKey !== previousDate) {
+    if (dateKey !== lastRenderedMessageDate) {
       container.append(safeElement("div", "date-separator", getDateLabel(message.created_at)));
-      previousDate = dateKey;
+      lastRenderedMessageDate = dateKey;
     }
 
-    displayMessage(message, profileMap[message.sender_id]);
+    displayMessage(message, profileCache[message.sender_id] || { username: "?" });
+    renderedMessageIds.add(message.id);
   }
 
   container.scrollTop = container.scrollHeight;
@@ -1085,6 +1120,10 @@ db.auth.onAuthStateChange((event, session) => {
     appStartedUserId = null;
     appStartPromise = null;
     messageLoadVersion++;
+    renderedMessageIds = new Set();
+    renderedMessagesChatKey = null;
+    lastRenderedMessageDate = "";
+    $("messages").replaceChildren();
 
     if (realtimeChannel) {
       const oldChannel = realtimeChannel;
