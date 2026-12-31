@@ -348,7 +348,15 @@ input::placeholder {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 18px 5px;
-  scrollbar-width: thin;
+
+  /* Scrollbalk verbergen, scrollen behouden */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+#messages::-webkit-scrollbar {
+  display: none;
+  width: 0;
 }
 
 .empty-chat {
@@ -489,7 +497,6 @@ input::placeholder {
   display: block;
   max-width: min(300px, 100%);
   margin-top: 8px;
-  border-radius: 10px;
 }
 
 .message-attachment img,
