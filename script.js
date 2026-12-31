@@ -11,6 +11,10 @@ let realtimeChannel = null;
 let friendProfiles = [];
 let profileCache = {};
 
+let appStartPromise = null;
+let appStartedUserId = null;
+let messageLoadVersion = 0;
+
 const $ = id => document.getElementById(id);
 const FILE_BUCKET = "chat-files";
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
@@ -112,9 +116,7 @@ async function signUp() {
 
   if (error) return showMessage("auth-message", error.message, true);
 
-  if (data.session) {
-    await startApp();
-  } else {
+  if (!data.session) {
     showMessage("auth-message", "Account aangemaakt! Controleer je e-mail en log daarna in.");
   }
 }
@@ -134,8 +136,6 @@ async function signIn() {
   const { error } = await db.auth.signInWithPassword({ email, password });
 
   if (error) return showMessage("auth-message", error.message, true);
-
-  await startApp();
 }
 
 /* UITLOGGEN */
@@ -152,6 +152,9 @@ async function signOut() {
   currentProfile = null;
   activeChat = null;
   profileCache = {};
+  appStartedUserId = null;
+  appStartPromise = null;
+  messageLoadVersion++;
 
   $("profile-modal").hidden = true;
   showAuth();
@@ -424,7 +427,6 @@ async function loadFriends() {
   list.replaceChildren();
   options.replaceChildren();
   friendProfiles = [];
-  profileCache = { ...profileCache };
 
   const { data, error } = await db
     .from("friendships")
@@ -443,9 +445,14 @@ async function loadFriends() {
     return;
   }
 
+  const addedFriendIds = new Set();
+
   for (const friendship of data) {
     const friendId = friendship.requester_id === currentUser.id
       ? friendship.addressee_id : friendship.requester_id;
+
+    if (addedFriendIds.has(friendId)) continue;
+    addedFriendIds.add(friendId);
 
     const profile = await getProfile(friendId);
     if (!profile) continue;
@@ -508,7 +515,7 @@ async function loadGroups() {
     return;
   }
 
-  const ids = memberships.map(item => item.conversation_id);
+  const ids = [...new Set(memberships.map(item => item.conversation_id))];
 
   const { data: groups, error: groupError } = await db
     .from("conversations")
@@ -618,22 +625,28 @@ function getDateKey(dateString) {
 /* BERICHTEN LADEN */
 
 async function loadMessages() {
-  if (!activeChat) return;
+  if (!activeChat || !currentUser) return;
 
+  const loadVersion = ++messageLoadVersion;
+  const chatType = activeChat.type;
+  const chatId = activeChat.id;
   const container = $("messages");
   container.replaceChildren();
 
   let query = db.from("messages").select("*").order("created_at", { ascending: true });
 
-  if (activeChat.type === "private") {
-    const a = `and(sender_id.eq.${currentUser.id},receiver_id.eq.${activeChat.id},group_id.is.null)`;
-    const b = `and(sender_id.eq.${activeChat.id},receiver_id.eq.${currentUser.id},group_id.is.null)`;
+  if (chatType === "private") {
+    const a = `and(sender_id.eq.${currentUser.id},receiver_id.eq.${chatId},group_id.is.null)`;
+    const b = `and(sender_id.eq.${chatId},receiver_id.eq.${currentUser.id},group_id.is.null)`;
     query = query.or(`${a},${b}`);
   } else {
-    query = query.eq("group_id", activeChat.id);
+    query = query.eq("group_id", chatId);
   }
 
   const { data, error } = await query;
+
+  if (loadVersion !== messageLoadVersion || !activeChat ||
+      activeChat.type !== chatType || activeChat.id !== chatId) return;
 
   if (error) {
     console.error(error);
@@ -652,6 +665,9 @@ async function loadMessages() {
     .from("profiles")
     .select("id, username, avatar_url")
     .in("id", ids);
+
+  if (loadVersion !== messageLoadVersion || !activeChat ||
+      activeChat.type !== chatType || activeChat.id !== chatId) return;
 
   const profileMap = {};
   for (const profile of profiles || []) {
@@ -891,11 +907,14 @@ document.addEventListener("click", event => {
 
 /* LIVE BERICHTEN */
 
-function startRealtime() {
+async function startRealtime() {
   if (realtimeChannel) {
-    db.removeChannel(realtimeChannel);
+    const oldChannel = realtimeChannel;
     realtimeChannel = null;
+    await db.removeChannel(oldChannel);
   }
+
+  if (!currentUser) return;
 
   realtimeChannel = db
     .channel("wastama-chat-live")
@@ -936,17 +955,40 @@ async function startApp() {
     return;
   }
 
+  const userId = data.user.id;
+
+  if (appStartedUserId === userId) return;
+
+  if (appStartPromise && currentUser?.id === userId) {
+    return appStartPromise;
+  }
+
   currentUser = data.user;
-  showChat();
 
-  await loadProfile();
-  if (!currentProfile) return;
+  appStartPromise = (async () => {
+    showChat();
 
-  await loadRequests();
-  await loadFriends();
-  await loadGroups();
+    await loadProfile();
+    if (currentUser?.id !== userId || !currentProfile) return;
 
-  startRealtime();
+    await loadRequests();
+    if (currentUser?.id !== userId) return;
+
+    await loadFriends();
+    if (currentUser?.id !== userId) return;
+
+    await loadGroups();
+    if (currentUser?.id !== userId) return;
+
+    await startRealtime();
+    appStartedUserId = userId;
+  })();
+
+  try {
+    await appStartPromise;
+  } finally {
+    appStartPromise = null;
+  }
 }
 
 /* KNOPPEN */
@@ -975,15 +1017,28 @@ $("group-form").addEventListener("submit", createGroup);
 /* AUTOMATISCH INGELOGD BLIJVEN */
 
 db.auth.onAuthStateChange((event, session) => {
-  if (session?.user) {
-    currentUser = session.user;
+  if (session?.user && (event === "INITIAL_SESSION" || event === "SIGNED_IN")) {
     setTimeout(() => startApp(), 0);
-  } else {
+    return;
+  }
+
+  if (event === "SIGNED_OUT" || !session?.user) {
     currentUser = null;
     currentProfile = null;
     activeChat = null;
+    profileCache = {};
+    appStartedUserId = null;
+    appStartPromise = null;
+    messageLoadVersion++;
+
+    if (realtimeChannel) {
+      const oldChannel = realtimeChannel;
+      realtimeChannel = null;
+      db.removeChannel(oldChannel);
+    }
+
     showAuth();
   }
 });
 
-startApp();
+// INITIAL_SESSION start de app bij het openen; geen tweede startApp()-aanroep.
