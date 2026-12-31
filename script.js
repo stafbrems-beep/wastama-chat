@@ -140,6 +140,19 @@ async function signIn() {
   if (error) return showMessage("auth-message", error.message, true);
 }
 
+/* INSTELLINGENMENU SLUITEN */
+
+function closeSettingsMenu() {
+  const menu = $("settings-menu");
+  const button = $("settings-button");
+
+  if (menu) menu.hidden = true;
+
+  if (button) {
+    button.setAttribute("aria-expanded", "false");
+  }
+}
+
 /* UITLOGGEN */
 
 async function signOut() {
@@ -162,8 +175,79 @@ async function signOut() {
   lastRenderedMessageDate = "";
   $("messages").replaceChildren();
 
+  closeSettingsMenu();
   $("profile-modal").hidden = true;
   showAuth();
+}
+
+/* ACCOUNT VERWIJDEREN */
+
+async function deleteOwnAccount() {
+  const confirmed = confirm(
+    "Weet je zeker dat je je WASTAMA CHAT-account definitief wilt verwijderen? Dit kan niet ongedaan worden gemaakt."
+  );
+
+  if (!confirmed) return;
+
+  const confirmationText = prompt(
+    'Typ VERWIJDER om definitief door te gaan:'
+  );
+
+  if (confirmationText !== "VERWIJDER") {
+    alert("Account verwijderen is geannuleerd.");
+    return;
+  }
+
+  const button = $("delete-account-btn");
+  button.disabled = true;
+  button.textContent = "Bezig met verwijderen...";
+
+  try {
+    if (realtimeChannel) {
+      await db.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+    }
+
+    // De beveiligde Supabase-functie verwijdert de ingelogde gebruiker.
+    const { error } = await db.rpc("delete_own_account");
+
+    if (error) {
+      throw error;
+    }
+
+    // Alleen de lokale sessie wordt hierna afgesloten.
+    await db.auth.signOut({ scope: "local" });
+
+    currentUser = null;
+    currentProfile = null;
+    activeChat = null;
+    profileCache = {};
+    appStartedUserId = null;
+    appStartPromise = null;
+    messageLoadVersion++;
+    renderedMessageIds = new Set();
+    renderedMessagesChatKey = null;
+    lastRenderedMessageDate = "";
+
+    $("messages").replaceChildren();
+    closeSettingsMenu();
+    $("profile-modal").hidden = true;
+    showAuth();
+
+    showMessage("auth-message", "Je WASTAMA CHAT-account is verwijderd!");
+
+  } catch (error) {
+    console.error("Account verwijderen is niet gelukt:", error);
+
+    alert(
+      "Account verwijderen is niet gelukt: " +
+      (error.message || "Onbekende fout.") +
+      "\n\nDe beveiligde functie delete_own_account moet eerst in Supabase worden aangemaakt."
+    );
+
+    button.disabled = false;
+    button.textContent = "Account verwijderen";
+  }
 }
 
 /* PROFIEL LADEN */
@@ -192,6 +276,8 @@ async function loadProfile() {
 function openProfileEditor() {
   if (!currentProfile) return;
 
+  closeSettingsMenu();
+
   $("edit-username").value = currentProfile.username;
   $("avatar-file").value = "";
   $("profile-message").textContent = "";
@@ -205,6 +291,7 @@ function openProfileEditor() {
 }
 
 function closeProfileEditor() {
+  closeSettingsMenu();
   $("profile-modal").hidden = true;
 }
 
@@ -264,6 +351,7 @@ async function saveProfile(event) {
 
   currentProfile = data;
   profileCache[currentUser.id] = data;
+
   $("my-username").textContent = data.username;
   updateMyAvatar();
 
@@ -763,7 +851,6 @@ async function loadMessages() {
   if (loadVersion !== messageLoadVersion || !activeChat ||
       activeChat.type !== chatType || activeChat.id !== chatId) return;
 
-  // Verwijder alleen het tijdelijke bericht "Nog geen berichten".
   container.querySelector(".empty-chat")?.remove();
 
   for (const message of newMessages) {
@@ -1086,6 +1173,27 @@ async function startApp() {
 $("signup-btn").addEventListener("click", signUp);
 $("login-btn").addEventListener("click", signIn);
 $("logout-btn").addEventListener("click", signOut);
+$("delete-account-btn").addEventListener("click", deleteOwnAccount);
+
+$("settings-button").addEventListener("click", event => {
+  event.stopPropagation();
+
+  const menu = $("settings-menu");
+  menu.hidden = !menu.hidden;
+
+  $("settings-button").setAttribute(
+    "aria-expanded",
+    String(!menu.hidden)
+  );
+});
+
+$("settings-close").addEventListener("click", closeSettingsMenu);
+
+document.addEventListener("click", event => {
+  if (!event.target.closest(".settings-wrap")) {
+    closeSettingsMenu();
+  }
+});
 
 $("profile-button").addEventListener("click", openProfileEditor);
 $("profile-form").addEventListener("submit", saveProfile);
