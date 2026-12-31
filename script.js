@@ -1,4 +1,3 @@
-
 const SUPABASE_URL = "https://vjijknvdgrkdrwcspdsj.supabase.co";
 const SUPABASE_KEY = "sb_publishable_OzBRyraa_HP7qflDvdmzPw_lR6PWFIV";
 
@@ -314,23 +313,72 @@ async function searchUsers() {
     return;
   }
 
-  results.replaceChildren();
-
   if (!data.length) {
     results.textContent = "Geen gebruikers gevonden.";
     return;
   }
 
+  const { data: friendships, error: friendshipError } = await db
+    .from("friendships")
+    .select("id, requester_id, addressee_id, status")
+    .or(`requester_id.eq.${currentUser.id},addressee_id.eq.${currentUser.id}`);
+
+  if (friendshipError) {
+    results.textContent = "Vriendschappen laden is niet gelukt: " + friendshipError.message;
+    return;
+  }
+
+  results.replaceChildren();
+
   for (const profile of data) {
     const item = safeElement("div", "user-item");
     const info = safeElement("div", "person-info");
 
-    info.append(avatarElement(profile), safeElement("span", "", profile.username));
+    info.append(
+      avatarElement(profile),
+      safeElement("span", "", profile.username)
+    );
 
-    const button = safeElement("button", "small", "Toevoegen");
-    button.addEventListener("click", () => sendFriendRequest(profile.id));
+    const friendship = friendships.find(f =>
+      (f.requester_id === currentUser.id && f.addressee_id === profile.id) ||
+      (f.requester_id === profile.id && f.addressee_id === currentUser.id)
+    );
 
-    item.append(info, button);
+    if (friendship?.status === "accepted") {
+      item.style.cursor = "pointer";
+      item.append(info);
+
+      item.addEventListener("click", () => {
+        openPrivateChat(profile);
+      });
+
+    } else if (friendship?.status === "pending") {
+      const isMine = friendship.requester_id === currentUser.id;
+
+      const button = safeElement(
+        "button",
+        "small",
+        isMine ? "Verzoek verstuurd" : "Verzoek ontvangen"
+      );
+
+      button.disabled = true;
+      item.append(info, button);
+
+    } else if (friendship) {
+      const button = safeElement("button", "small", "Verzoek afgewezen");
+      button.disabled = true;
+      item.append(info, button);
+
+    } else {
+      const button = safeElement("button", "small", "Toevoegen");
+
+      button.addEventListener("click", () => {
+        sendFriendRequest(profile.id);
+      });
+
+      item.append(info, button);
+    }
+
     results.append(item);
   }
 }
@@ -359,9 +407,12 @@ async function sendFriendRequest(userId) {
     status: "pending"
   });
 
-  if (error) return alert("Verzoek versturen is niet gelukt: " + error.message);
+  if (error) {
+    alert("Verzoek versturen is niet gelukt: " + error.message);
+    return;
+  }
 
-  alert("Vriendschapsverzoek verstuurd!");
+  await searchUsers();
 }
 
 /* VERZOEKEN LADEN */
@@ -416,6 +467,10 @@ async function handleRequest(requestId, action) {
 
   await loadRequests();
   await loadFriends();
+
+  if ($("search-user").value.trim().length >= 2) {
+    await searchUsers();
+  }
 }
 
 /* VRIENDEN LADEN */
