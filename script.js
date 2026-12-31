@@ -1,3 +1,4 @@
+
 const SUPABASE_URL = "https://vjijknvdgrkdrwcspdsj.supabase.co";
 const SUPABASE_KEY = "sb_publishable_OzBRyraa_HP7qflDvdmzPw_lR6PWFIV";
 
@@ -357,6 +358,7 @@ async function saveProfile(event) {
 
   showMessage("profile-message", "Je profiel is opgeslagen!");
 }
+
 /* PROFIELFOTO VOORBEELD */
 
 $("avatar-file").addEventListener("change", () => {
@@ -418,7 +420,8 @@ async function searchUsers() {
     results.textContent = "Vriendschappen laden is niet gelukt: " + friendshipError.message;
     return;
   }
-    results.replaceChildren();
+
+  results.replaceChildren();
 
   for (const profile of data) {
     const item = safeElement("div", "user-item");
@@ -633,7 +636,6 @@ async function openPrivateChat(friend) {
   const title = $("conversation-title");
   const chatHeader = safeElement("div", "private-chat-header");
 
-  // Zorgt ervoor dat de profielfoto altijd links naast de naam staat.
   chatHeader.style.display = "flex";
   chatHeader.style.flexDirection = "row";
   chatHeader.style.flexWrap = "nowrap";
@@ -666,6 +668,7 @@ async function openPrivateChat(friend) {
   closePlusMenu();
   await loadMessages();
 }
+
 /* GROEPEN LADEN */
 
 async function loadGroups() {
@@ -715,37 +718,85 @@ async function createGroup(event) {
   event.preventDefault();
 
   const name = $("group-name").value.trim();
-  const selected = Array.from(document.querySelectorAll(".group-friend-checkbox:checked"))
-    .map(input => input.value);
+  const selected = Array.from(
+    document.querySelectorAll(".group-friend-checkbox:checked")
+  ).map(input => input.value);
 
-  if (!name) return showMessage("group-message", "Geef je groep een naam.", true);
-  if (!selected.length) return showMessage("group-message", "Kies minstens één vriend.", true);
+  if (!name) {
+    return showMessage("group-message", "Geef je groep een naam.", true);
+  }
+
+  if (!selected.length) {
+    return showMessage("group-message", "Kies minstens één vriend.", true);
+  }
 
   showMessage("group-message", "Groep wordt aangemaakt...");
 
+  // Controleer opnieuw wie er echt is ingelogd.
+  const { data: authData, error: authError } = await db.auth.getUser();
+
+  if (authError || !authData.user) {
+    return showMessage(
+      "group-message",
+      "Je bent niet correct ingelogd. Log opnieuw in.",
+      true
+    );
+  }
+
+  currentUser = authData.user;
+
+  // Maak de groep aan met de gecontroleerde gebruikers-ID.
   const { data: group, error } = await db
     .from("conversations")
-    .insert({ name, is_group: true, created_by: currentUser.id })
-    .select("id, name, is_group")
+    .insert({
+      name: name,
+      is_group: true,
+      created_by: authData.user.id
+    })
+    .select("id, name, is_group, created_by")
     .single();
 
   if (error) {
-    return showMessage("group-message", "Groep maken is niet gelukt: " + error.message, true);
+    console.error("Groep aanmaken:", error);
+
+    return showMessage(
+      "group-message",
+      "Groep maken is niet gelukt: " +
+        error.message +
+        (error.code ? " (code: " + error.code + ")" : ""),
+      true
+    );
   }
 
+  // Voeg de maker en de gekozen vrienden toe.
   const members = [
-    { conversation_id: group.id, user_id: currentUser.id },
-    ...selected.map(userId => ({ conversation_id: group.id, user_id: userId }))
+    { conversation_id: group.id, user_id: authData.user.id },
+    ...selected.map(userId => ({
+      conversation_id: group.id,
+      user_id: userId
+    }))
   ];
 
-  const { error: memberError } = await db.from("conversation_members").insert(members);
+  const { error: memberError } = await db
+    .from("conversation_members")
+    .insert(members);
 
   if (memberError) {
-    return showMessage("group-message", "Leden toevoegen is niet gelukt: " + memberError.message, true);
+    console.error("Groepsleden toevoegen:", memberError);
+
+    return showMessage(
+      "De groep is gemaakt, maar leden toevoegen is niet gelukt: " +
+        memberError.message,
+      true
+    );
   }
 
   $("group-name").value = "";
-  document.querySelectorAll(".group-friend-checkbox").forEach(box => box.checked = false);
+
+  document.querySelectorAll(".group-friend-checkbox").forEach(box => {
+    box.checked = false;
+  });
+
   $("group-form").hidden = true;
 
   await loadGroups();
@@ -838,7 +889,8 @@ async function loadMessages() {
   const newMessages = (data || []).filter(message =>
     !renderedMessageIds.has(message.id)
   );
-    if (!newMessages.length) {
+
+  if (!newMessages.length) {
     if (!data?.length && !renderedMessageIds.size) {
       container.replaceChildren();
       container.append(safeElement("div", "empty-chat", "Nog geen berichten. Begin het gesprek!"));
