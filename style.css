@@ -1,3 +1,4 @@
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -336,6 +337,37 @@ input::placeholder {
   margin-top: 6px;
   color: var(--muted);
   font-size: 13px;
+}
+
+/* NIEUWE KOP VAN DE PRIVÉCHAT */
+
+.private-chat-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.private-chat-header > .avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 17px;
+}
+
+.private-chat-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.private-chat-info h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.private-chat-info p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 #messages {
