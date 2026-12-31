@@ -1,3 +1,4 @@
+
 const SUPABASE_URL = "https://vjijknvdgrkdrwcspdsj.supabase.co";
 const SUPABASE_KEY = "sb_publishable_OzBRyraa_HP7qflDvdmzPw_lR6PWFIV";
 
@@ -190,7 +191,7 @@ async function deleteOwnAccount() {
   if (!confirmed) return;
 
   const confirmationText = prompt(
-    'Typ VERWIJDER om definitief door te gaan:'
+    "Typ VERWIJDER om definitief door te gaan:"
   );
 
   if (confirmationText !== "VERWIJDER") {
@@ -208,14 +209,16 @@ async function deleteOwnAccount() {
       realtimeChannel = null;
     }
 
-    // De beveiligde Supabase-functie verwijdert de ingelogde gebruiker.
-    const { error } = await db.rpc("delete_own_account");
+    // Roep de beveiligde Supabase Edge Function aan.
+    const { error } = await db.functions.invoke("delete-account", {
+      method: "POST"
+    });
 
     if (error) {
       throw error;
     }
 
-    // Alleen de lokale sessie wordt hierna afgesloten.
+    // Sluit de lokale sessie af.
     await db.auth.signOut({ scope: "local" });
 
     currentUser = null;
@@ -241,8 +244,7 @@ async function deleteOwnAccount() {
 
     alert(
       "Account verwijderen is niet gelukt: " +
-      (error.message || "Onbekende fout.") +
-      "\n\nDe beveiligde functie delete_own_account moet eerst in Supabase worden aangemaakt."
+      (error.message || "Onbekende fout.")
     );
 
     button.disabled = false;
@@ -772,7 +774,7 @@ function getDateKey(dateString) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
-/* BERICHTEN LADEN — AANGEPAST */
+/* BERICHTEN LADEN */
 
 async function loadMessages() {
   if (!activeChat || !currentUser) return;
@@ -783,8 +785,6 @@ async function loadMessages() {
   const chatKey = `${currentUser.id}:${chatType}:${chatId}`;
   const container = $("messages");
 
-  // Maak het scherm alleen leeg wanneer je naar een andere chat gaat.
-  // Bij gewone updates blijven de bestaande berichten gewoon staan.
   if (renderedMessagesChatKey !== chatKey) {
     container.replaceChildren();
     renderedMessageIds = new Set();
