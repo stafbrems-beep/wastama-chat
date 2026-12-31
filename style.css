@@ -1,4 +1,3 @@
-
 * {
   box-sizing: border-box;
   margin: 0;
@@ -348,8 +347,6 @@ input::placeholder {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 18px 5px;
-
-  /* Scrollbalk verbergen, scrollen behouden */
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -631,4 +628,63 @@ input::placeholder {
   .actions {
     flex-direction: column;
   }
+}
+
+/* ACCOUNTINSTELLINGEN */
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  position: relative;
+  margin-bottom: 20px;
+}
+
+.modal-header h2 {
+  margin: 0;
+}
+
+.settings-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.modal-card .settings-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  margin: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: #1b2b45;
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 23px;
+}
+
+.settings-menu {
+  position: absolute;
+  top: 50px;
+  right: 0;
+  z-index: 20;
+  width: 205px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #101b30;
+  box-shadow: 0 12px 35px #0009;
+}
+
+.modal-card .settings-menu button {
+  width: 100%;
+  margin: 4px 0;
+  text-align: left;
+}
+
+.delete-account-button {
+  background: #482b3a;
+  border: 1px solid #754057;
 }
