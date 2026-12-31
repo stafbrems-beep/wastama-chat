@@ -418,8 +418,7 @@ async function searchUsers() {
     results.textContent = "Vriendschappen laden is niet gelukt: " + friendshipError.message;
     return;
   }
-
-  results.replaceChildren();
+    results.replaceChildren();
 
   for (const profile of data) {
     const item = safeElement("div", "user-item");
@@ -633,8 +632,26 @@ async function openPrivateChat(friend) {
 
   const title = $("conversation-title");
   const chatHeader = safeElement("div", "private-chat-header");
+
+  // Zorgt ervoor dat de profielfoto altijd links naast de naam staat.
+  chatHeader.style.display = "flex";
+  chatHeader.style.flexDirection = "row";
+  chatHeader.style.flexWrap = "nowrap";
+  chatHeader.style.alignItems = "center";
+  chatHeader.style.justifyContent = "flex-start";
+  chatHeader.style.gap = "12px";
+
   const friendAvatar = avatarElement(friend);
+  friendAvatar.style.display = "inline-flex";
+  friendAvatar.style.width = "48px";
+  friendAvatar.style.height = "48px";
+  friendAvatar.style.flex = "0 0 48px";
+
   const friendInfo = safeElement("div", "private-chat-info");
+  friendInfo.style.display = "flex";
+  friendInfo.style.flexDirection = "column";
+  friendInfo.style.alignItems = "flex-start";
+  friendInfo.style.justifyContent = "center";
 
   friendInfo.append(
     safeElement("h2", "", friend.username),
@@ -821,8 +838,7 @@ async function loadMessages() {
   const newMessages = (data || []).filter(message =>
     !renderedMessageIds.has(message.id)
   );
-
-  if (!newMessages.length) {
+    if (!newMessages.length) {
     if (!data?.length && !renderedMessageIds.size) {
       container.replaceChildren();
       container.append(safeElement("div", "empty-chat", "Nog geen berichten. Begin het gesprek!"));
