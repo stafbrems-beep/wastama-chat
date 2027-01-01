@@ -16,6 +16,7 @@ let messageLoadVersion = 0;
 let renderedMessageIds = new Set();
 let renderedMessagesChatKey = null;
 let lastRenderedMessageDate = "";
+let pendingAttachment = null;
 
 const $ = id => document.getElementById(id);
 const FILE_BUCKET = "chat-files";
@@ -532,8 +533,7 @@ async function loadRequests() {
   for (const request of data) {
     const profile = await getProfile(request.requester_id);
     if (!profile) continue;
-
-    const item = safeElement("div", "user-item");
+        const item = safeElement("div", "user-item");
     const info = safeElement("div", "person-info");
     info.append(avatarElement(profile), safeElement("span", "", profile.username));
         const accept = safeElement("button", "small", "Accepteren");
@@ -609,8 +609,18 @@ async function loadFriends() {
 
     const button = safeElement("button", "friend-item");
     const info = safeElement("div", "person-info");
+    info.style.display = "flex";
+    info.style.flexDirection = "row";
+    info.style.alignItems = "center";
+    info.style.justifyContent = "flex-start";
+    info.style.gap = "12px";
     info.append(avatarElement(profile), safeElement("span", "", profile.username));
 
+    button.style.display = "flex";
+    button.style.flexDirection = "row";
+    button.style.alignItems = "center";
+    button.style.justifyContent = "flex-start";
+    button.style.gap = "12px";
     button.append(info);
     button.addEventListener("click", () => openPrivateChat(profile));
     list.append(button);
@@ -629,6 +639,7 @@ async function loadFriends() {
 /* PRIVÉCHAT */
 
 async function openPrivateChat(friend) {
+  clearPendingAttachment();
   activeChat = { type: "private", id: friend.id, friend };
 
   const title = $("conversation-title");
@@ -723,10 +734,16 @@ async function loadGroups() {
 
   for (const group of groups || []) {
     const button = safeElement("button", "group-item");
-    button.append(
-      groupAvatarElement(group),
-      safeElement("span", "", group.name || "Groepschat")
-    );
+    button.style.display = "flex";
+    button.style.flexDirection = "row";
+    button.style.alignItems = "center";
+    button.style.justifyContent = "flex-start";
+    button.style.gap = "12px";
+    const avatar = groupAvatarElement(group);
+    avatar.style.flex = "0 0 42px";
+    const name = safeElement("span", "", group.name || "Groepschat");
+    name.style.textAlign = "left";
+    button.append(avatar, name);
     button.addEventListener("click", () => openGroupChat(group));
     list.append(button);
   }
@@ -806,14 +823,30 @@ async function createGroup(event) {
 /* GROEPSGESPREK OPENEN */
 
 async function openGroupChat(group) {
+  clearPendingAttachment();
   activeChat = { type: "group", id: group.id, group };
 
   const title = $("conversation-title");
   const header = safeElement("button", "group-chat-header");
   header.type = "button";
+  header.style.display = "flex";
+  header.style.flexDirection = "row";
+  header.style.flexWrap = "nowrap";
+  header.style.alignItems = "center";
+  header.style.justifyContent = "flex-start";
+  header.style.gap = "12px";
 
   const avatar = groupAvatarElement(group);
   const info = safeElement("div", "private-chat-info");
+
+  avatar.style.display = "inline-flex";
+  avatar.style.width = "48px";
+  avatar.style.height = "48px";
+  avatar.style.flex = "0 0 48px";
+  info.style.display = "flex";
+  info.style.flexDirection = "column";
+  info.style.alignItems = "flex-start";
+  info.style.justifyContent = "center";
 
   info.append(
     safeElement("h2", "", group.name || "Groepschat"),
@@ -1178,6 +1211,27 @@ function displayMessage(message, senderProfile) {
   container.append(row);
 }
 
+/* BIJLAGE KIEZEN EN ANNULEREN */
+
+function clearPendingAttachment() {
+  pendingAttachment = null;
+  const input = $("attachment-file");
+  const name = $("attachment-name");
+  if (input) input.value = "";
+  if (name) name.replaceChildren();
+}
+
+function showPendingAttachment(file) {
+  const name = $("attachment-name");
+  if (!name) return;
+  name.replaceChildren();
+  name.append(document.createTextNode("Geselecteerd: " + file.name + " "));
+  const cancel = safeElement("button", "small secondary", "Annuleren");
+  cancel.type = "button";
+  cancel.addEventListener("click", clearPendingAttachment);
+  name.append(cancel);
+}
+
 /* BERICHT VERSTUREN */
 
 async function sendMessage(event) {
@@ -1187,40 +1241,87 @@ async function sendMessage(event) {
 
   const input = $("message-input");
   const content = input.value.trim();
+  const file = pendingAttachment;
+  if (!content && !file) return;
 
-  if (!content) return;
+  const chatAtSend = { ...activeChat };
+  const submitButton = $("message-form").querySelector('button[type="submit"], input[type="submit"]');
+  if (submitButton) submitButton.disabled = true;
 
-  const message = {
-    sender_id: currentUser.id,
-    content
-  };
+  try {
+    if (file) {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const path = `${currentUser.id}/${crypto.randomUUID()}-${safeName}`;
 
-  if (activeChat.type === "private") {
-    message.receiver_id = activeChat.id;
-    message.group_id = null;
-  } else {
-    message.receiver_id = null;
-    message.group_id = activeChat.id;
+      const { error: uploadError } = await db.storage
+        .from(FILE_BUCKET)
+        .upload(path, file, {
+          contentType: file.type || "application/octet-stream",
+          cacheControl: "3600"
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicData } = db.storage.from(FILE_BUCKET).getPublicUrl(path);
+      const attachmentMessage = {
+        sender_id: currentUser.id,
+        content: "WASTAMA_FILE:" + JSON.stringify({
+          name: file.name,
+          type: file.type,
+          url: publicData.publicUrl
+        })
+      };
+
+      if (chatAtSend.type === "private") {
+        attachmentMessage.receiver_id = chatAtSend.id;
+        attachmentMessage.group_id = null;
+      } else {
+        attachmentMessage.receiver_id = null;
+        attachmentMessage.group_id = chatAtSend.id;
+      }
+
+      const { error: attachmentError } = await db.from("messages").insert(attachmentMessage);
+      if (attachmentError) throw attachmentError;
+    }
+
+    if (content) {
+      const message = {
+        sender_id: currentUser.id,
+        content
+      };
+
+      if (chatAtSend.type === "private") {
+        message.receiver_id = chatAtSend.id;
+        message.group_id = null;
+      } else {
+        message.receiver_id = null;
+        message.group_id = chatAtSend.id;
+      }
+
+      const { error } = await db.from("messages").insert(message);
+      if (error) throw error;
+    }
+
+    input.value = "";
+    clearPendingAttachment();
+    closePlusMenu();
+    await loadMessages();
+  } catch (error) {
+    console.error("Bericht versturen:", error);
+    alert("Bericht versturen is niet gelukt: " + (error.message || "Onbekende fout."));
+  } finally {
+    if (submitButton) submitButton.disabled = false;
   }
-
-  const { error } = await db.from("messages").insert(message);
-
-  if (error) {
-    alert("Bericht versturen is niet gelukt: " + error.message);
-    return;
-  }
-
-  input.value = "";
-  await loadMessages();
 }
 
-/* BESTAND UPLOADEN */
+/* BESTAND SELECTEREN - PAS VERSTUREN NA KLIK OP VERSTUREN */
 
-async function uploadAttachment(file) {
+function uploadAttachment(file) {
   if (!activeChat || !file) return;
 
   if (file.size > MAX_FILE_SIZE) {
     alert("Dit bestand is te groot. Maximum is 20 MB.");
+    clearPendingAttachment();
     return;
   }
 
@@ -1237,60 +1338,12 @@ async function uploadAttachment(file) {
 
   if (!allowed.includes(file.type)) {
     alert("Dit bestandstype wordt niet ondersteund.");
+    clearPendingAttachment();
     return;
   }
 
-  $("attachment-name").textContent = "Bestand uploaden: " + file.name + "...";
-
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const path = `${currentUser.id}/${crypto.randomUUID()}-${safeName}`;
-
-  const { error: uploadError } = await db.storage
-    .from(FILE_BUCKET)
-    .upload(path, file, {
-      contentType: file.type || "application/octet-stream",
-      cacheControl: "3600"
-    });
-
-  if (uploadError) {
-    $("attachment-name").textContent = "";
-    alert("Bestand uploaden is niet gelukt: " + uploadError.message);
-    return;
-  }
-
-  const { data: publicData } = db.storage.from(FILE_BUCKET).getPublicUrl(path);
-
-  const attachmentContent = "WASTAMA_FILE:" + JSON.stringify({
-    name: file.name,
-    type: file.type,
-    url: publicData.publicUrl
-  });
-
-  const message = {
-    sender_id: currentUser.id,
-    content: attachmentContent
-  };
-
-  if (activeChat.type === "private") {
-    message.receiver_id = activeChat.id;
-    message.group_id = null;
-  } else {
-    message.receiver_id = null;
-    message.group_id = activeChat.id;
-  }
-
-  const { error: messageError } = await db.from("messages").insert(message);
-
-  $("attachment-name").textContent = "";
-
-  if (messageError) {
-    alert("Bestand is geüpload, maar versturen is niet gelukt: " + messageError.message);
-    return;
-  }
-
-  $("attachment-file").value = "";
-  closePlusMenu();
-  await loadMessages();
+  pendingAttachment = file;
+  showPendingAttachment(file);
 }
 
 /* PLUSMENU */
