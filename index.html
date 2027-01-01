@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -160,6 +161,60 @@
 
         <button type="submit">Opslaan</button>
         <button type="button" id="close-profile" class="secondary">Sluiten</button>
+
+      </form>
+    </div>
+
+    <div id="group-modal" class="modal" hidden>
+      <form id="group-edit-form" class="modal-card">
+
+        <div class="modal-header">
+          <h2>Groepsgegevens</h2>
+
+          <div class="settings-wrap group-settings-wrap">
+            <button
+              type="button"
+              id="group-settings-button"
+              class="settings-button"
+              aria-label="Groepsinstellingen"
+              aria-expanded="false"
+            >⚙</button>
+
+            <div id="group-settings-menu" class="settings-menu" hidden>
+              <button type="button" id="leave-group-btn" class="secondary">
+                Groep verlaten
+              </button>
+
+              <button type="button" id="delete-group-btn" class="delete-account-button">
+                Groep verwijderen
+              </button>
+
+              <button type="button" id="group-settings-close" class="secondary">
+                Sluiten
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <label class="profile-photo-editor" for="group-avatar-file">
+          <span id="group-profile-preview" class="avatar avatar-preview">G</span>
+          <span class="photo-pencil">✎</span>
+        </label>
+
+        <input id="group-avatar-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+
+        <p class="form-hint">Klik op de groepsfoto om een nieuwe foto te kiezen.</p>
+
+        <label for="group-edit-name">Groepsnaam</label>
+        <input id="group-edit-name" maxlength="60" required>
+
+        <p class="form-hint">Iedereen in de groep kan de naam en foto aanpassen.</p>
+        <p id="group-edit-message" class="message"></p>
+
+        <button type="submit">Opslaan</button>
+        <button type="button" id="close-group-modal" class="secondary">
+          Sluiten
+        </button>
 
       </form>
     </div>
