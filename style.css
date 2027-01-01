@@ -802,4 +802,14 @@ input::placeholder {
   flex: 0 0 85px !important;
   font-size: 30px;
 }
+/* Scrollbalk verbergen, scrollen blijft werken */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
 
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
