@@ -1,6 +1,6 @@
+
 const SUPABASE_URL = "https://vjijknvdgrkdrwcspdsj.supabase.co";
 const SUPABASE_KEY = "sb_publishable_OzBRyraa_HP7qflDvdmzPw_lR6PWFIV";
-
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let currentUser = null;
@@ -9,7 +9,6 @@ let activeChat = null;
 let realtimeChannel = null;
 let friendProfiles = [];
 let profileCache = {};
-
 let appStartPromise = null;
 let appStartedUserId = null;
 let messageLoadVersion = 0;
@@ -61,14 +60,12 @@ function avatarElement(profile, className = "avatar") {
   } else {
     avatar.textContent = (profile?.username || "?")[0].toUpperCase();
   }
-
   return avatar;
 }
 
 function updateMyAvatar() {
   const old = $("my-avatar");
   if (!old) return;
-
   const avatar = avatarElement(currentProfile, "avatar avatar-large");
   avatar.id = "my-avatar";
   old.replaceWith(avatar);
@@ -87,7 +84,6 @@ async function getProfile(userId) {
     console.error(error);
     return null;
   }
-
   profileCache[userId] = data;
   return data;
 }
@@ -102,17 +98,14 @@ async function signUp() {
   if (!username || !email || !password) {
     return showMessage("auth-message", "Vul alle velden in.", true);
   }
-
   if (username.length < 3 || username.length > 30) {
     return showMessage("auth-message", "Je gebruikersnaam moet 3 tot 30 tekens hebben.", true);
   }
-
   if (password.length < 8) {
     return showMessage("auth-message", "Je wachtwoord moet minstens 8 tekens hebben.", true);
   }
 
   showMessage("auth-message", "Account wordt aangemaakt...");
-
   const { data, error } = await db.auth.signUp({
     email,
     password,
@@ -120,7 +113,6 @@ async function signUp() {
   });
 
   if (error) return showMessage("auth-message", error.message, true);
-
   if (!data.session) {
     showMessage("auth-message", "Account aangemaakt! Controleer je e-mail en log daarna in.");
   }
@@ -137,9 +129,7 @@ async function signIn() {
   }
 
   showMessage("auth-message", "Je wordt ingelogd...");
-
   const { error } = await db.auth.signInWithPassword({ email, password });
-
   if (error) return showMessage("auth-message", error.message, true);
 }
 
@@ -148,12 +138,8 @@ async function signIn() {
 function closeSettingsMenu() {
   const menu = $("settings-menu");
   const button = $("settings-button");
-
   if (menu) menu.hidden = true;
-
-  if (button) {
-    button.setAttribute("aria-expanded", "false");
-  }
+  if (button) button.setAttribute("aria-expanded", "false");
 }
 
 /* UITLOGGEN */
@@ -165,7 +151,6 @@ async function signOut() {
   }
 
   await db.auth.signOut();
-
   currentUser = null;
   currentProfile = null;
   activeChat = null;
@@ -179,9 +164,9 @@ async function signOut() {
   pendingAttachment = null;
 
   $("messages").replaceChildren();
-
   closeSettingsMenu();
   if ($("profile-modal")) $("profile-modal").hidden = true;
+  if ($("private-modal")) $("private-modal").hidden = true;
   showAuth();
 }
 
@@ -191,13 +176,9 @@ async function deleteOwnAccount() {
   const confirmed = confirm(
     "Weet je zeker dat je je WASTAMA CHAT-account definitief wilt verwijderen? Dit kan niet ongedaan worden gemaakt."
   );
-
   if (!confirmed) return;
 
-  const confirmationText = prompt(
-    "Typ VERWIJDER om definitief door te gaan:"
-  );
-
+  const confirmationText = prompt("Typ VERWIJDER om definitief door te gaan:");
   if (confirmationText !== "VERWIJDER") {
     alert("Account verwijderen is geannuleerd.");
     return;
@@ -216,11 +197,9 @@ async function deleteOwnAccount() {
     const { error } = await db.functions.invoke("delete-account", {
       method: "POST"
     });
-
     if (error) throw error;
 
     await db.auth.signOut({ scope: "local" });
-
     currentUser = null;
     currentProfile = null;
     activeChat = null;
@@ -237,17 +216,10 @@ async function deleteOwnAccount() {
     closeSettingsMenu();
     $("profile-modal").hidden = true;
     showAuth();
-
     showMessage("auth-message", "Je WASTAMA CHAT-account is verwijderd!");
-
   } catch (error) {
     console.error("Account verwijderen is niet gelukt:", error);
-
-    alert(
-      "Account verwijderen is niet gelukt: " +
-      (error.message || "Onbekende fout.")
-    );
-
+    alert("Account verwijderen is niet gelukt: " + (error.message || "Onbekende fout."));
     button.disabled = false;
     button.textContent = "Account verwijderen";
   }
@@ -269,7 +241,6 @@ async function loadProfile() {
 
   currentProfile = data;
   profileCache[currentUser.id] = data;
-
   $("my-username").textContent = data.username;
   updateMyAvatar();
 }
@@ -278,7 +249,6 @@ async function loadProfile() {
 
 function openProfileEditor() {
   if (!currentProfile) return;
-
   closeSettingsMenu();
 
   $("edit-username").value = currentProfile.username;
@@ -289,7 +259,6 @@ function openProfileEditor() {
   const preview = avatarElement(currentProfile, "avatar avatar-preview");
   preview.id = "profile-preview";
   old.replaceWith(preview);
-
   $("profile-modal").hidden = false;
 }
 
@@ -314,14 +283,12 @@ async function saveProfile(event) {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       return showMessage("profile-message", "Kies een JPG-, PNG- of WEBP-foto.", true);
     }
-
     if (file.size > 5 * 1024 * 1024) {
       return showMessage("profile-message", "Je foto mag maximaal 5 MB zijn.", true);
     }
 
     const extension = file.type === "image/png" ? "png" :
       file.type === "image/webp" ? "webp" : "jpg";
-
     const path = `${currentUser.id}/${crypto.randomUUID()}.${extension}`;
 
     const { error: uploadError } = await db.storage
@@ -340,7 +307,6 @@ async function saveProfile(event) {
   }
 
   showMessage("profile-message", "Profiel wordt opgeslagen...");
-
   const { data, error } = await db
     .from("profiles")
     .update(updates)
@@ -354,13 +320,10 @@ async function saveProfile(event) {
 
   currentProfile = data;
   profileCache[currentUser.id] = data;
-
   $("my-username").textContent = data.username;
   updateMyAvatar();
-
   await loadFriends();
   await loadGroups();
-
   showMessage("profile-message", "Je profiel is opgeslagen!");
 }
 
@@ -377,7 +340,6 @@ $("avatar-file").addEventListener("change", () => {
 
   const preview = $("profile-preview");
   preview.replaceChildren();
-
   const img = document.createElement("img");
   img.src = URL.createObjectURL(file);
   img.alt = "Nieuwe profielfoto";
@@ -397,7 +359,6 @@ async function searchUsers() {
   }
 
   results.textContent = "Zoeken...";
-
   const { data, error } = await db
     .from("profiles")
     .select("id, username, avatar_url")
@@ -410,7 +371,6 @@ async function searchUsers() {
     results.textContent = "Zoeken is niet gelukt: " + error.message;
     return;
   }
-
   if (!data.length) {
     results.textContent = "Geen gebruikers gevonden.";
     return;
@@ -431,16 +391,11 @@ async function searchUsers() {
   for (const profile of data) {
     const item = safeElement("div", "user-item");
     const info = safeElement("div", "person-info");
-
     info.style.display = "flex";
     info.style.flexDirection = "row";
     info.style.alignItems = "center";
     info.style.gap = "12px";
-
-    info.append(
-      avatarElement(profile),
-      safeElement("span", "", profile.username)
-    );
+    info.append(avatarElement(profile), safeElement("span", "", profile.username));
 
     const friendship = friendships.find(f =>
       (f.requester_id === currentUser.id && f.addressee_id === profile.id) ||
@@ -451,28 +406,20 @@ async function searchUsers() {
       item.style.cursor = "pointer";
       item.append(info);
       item.addEventListener("click", () => openPrivateChat(profile));
-
     } else if (friendship?.status === "pending") {
       const isMine = friendship.requester_id === currentUser.id;
-      const button = safeElement(
-        "button",
-        "small",
-        isMine ? "Verzoek verstuurd" : "Verzoek ontvangen"
-      );
+      const button = safeElement("button", "small", isMine ? "Verzoek verstuurd" : "Verzoek ontvangen");
       button.disabled = true;
       item.append(info, button);
-
     } else if (friendship) {
       const button = safeElement("button", "small", "Verzoek afgewezen");
       button.disabled = true;
       item.append(info, button);
-
     } else {
       const button = safeElement("button", "small", "Toevoegen");
       button.addEventListener("click", () => sendFriendRequest(profile.id));
       item.append(info, button);
     }
-
     results.append(item);
   }
 }
@@ -489,7 +436,6 @@ async function sendFriendRequest(userId) {
     alert("Kon de vriendschap niet controleren: " + searchError.message);
     return;
   }
-
   if (existing?.length) {
     alert("Er bestaat al een verzoek of jullie zijn al vrienden.");
     return;
@@ -505,7 +451,6 @@ async function sendFriendRequest(userId) {
     alert("Verzoek versturen is niet gelukt: " + error.message);
     return;
   }
-
   await searchUsers();
 }
 
@@ -532,28 +477,19 @@ async function loadRequests() {
 
     const item = safeElement("div", "user-item");
     const info = safeElement("div", "person-info");
-
     info.style.display = "flex";
     info.style.flexDirection = "row";
     info.style.alignItems = "center";
     info.style.gap = "12px";
-
-    info.append(
-      avatarElement(profile),
-      safeElement("span", "", profile.username)
-    );
+    info.append(avatarElement(profile), safeElement("span", "", profile.username));
 
     const accept = safeElement("button", "small", "Accepteren");
     accept.addEventListener("click", () => handleRequest(request.id, "accept"));
-
     const reject = safeElement("button", "small secondary", "Weigeren");
     reject.addEventListener("click", () => handleRequest(request.id, "reject"));
-
     item.append(info, accept, reject);
     list.append(item);
   }
-
-  /* GROEPSUITNODIGINGEN */
 
   const { data: invitations, error: invitationError } = await db
     .from("group_invitations")
@@ -564,15 +500,12 @@ async function loadRequests() {
 
   if (invitationError) {
     console.error("Groepsuitnodigingen laden:", invitationError);
-    if (!data?.length) {
-      list.textContent = "Groepsuitnodigingen laden is niet gelukt: " + invitationError.message;
-    }
+    if (!data?.length) list.textContent = "Groepsuitnodigingen laden is niet gelukt: " + invitationError.message;
     return;
   }
 
   for (const invitation of invitations || []) {
     const inviter = await getProfile(invitation.inviter_id);
-
     const item = safeElement("div", "user-item");
     const info = safeElement("div", "person-info");
     info.style.display = "flex";
@@ -584,21 +517,13 @@ async function loadRequests() {
       name: invitation.group_name,
       group_avatar_url: invitation.group_avatar_url
     });
-
-    const description = safeElement(
-      "div",
-      "",
-      `${inviter?.username || "Iemand"} nodigt je uit voor ${invitation.group_name || "een groep"}`
-    );
-
+    const description = safeElement("div", "", `${inviter?.username || "Iemand"} nodigt je uit voor ${invitation.group_name || "een groep"}`);
     info.append(avatar, description);
 
     const accept = safeElement("button", "small", "Accepteren");
     accept.addEventListener("click", () => handleGroupInvitation(invitation.id, "accept"));
-
     const reject = safeElement("button", "small secondary", "Weigeren");
     reject.addEventListener("click", () => handleGroupInvitation(invitation.id, "reject"));
-
     item.append(info, accept, reject);
     list.append(item);
   }
@@ -607,8 +532,6 @@ async function loadRequests() {
     list.textContent = "Geen nieuwe verzoeken of groepsuitnodigingen.";
   }
 }
-
-/* VRIENDSCHAPSVERZOEK AFHANDELEN */
 
 async function handleRequest(requestId, action) {
   const fn = action === "accept" ? "accept_friend_request" : "reject_friend_request";
@@ -621,37 +544,21 @@ async function handleRequest(requestId, action) {
 
   await loadRequests();
   await loadFriends();
-
-  if ($("search-user").value.trim().length >= 2) {
-    await searchUsers();
-  }
+  if ($("search-user").value.trim().length >= 2) await searchUsers();
 }
 
-/* GROEPSUITNODIGING AANVAARDEN OF WEIGEREN */
-
 async function handleGroupInvitation(invitationId, action) {
-  const functionName = action === "accept"
-    ? "accept_group_invitation"
-    : "reject_group_invitation";
-
-  const { error } = await db.rpc(functionName, {
-    p_invitation_id: invitationId
-  });
+  const functionName = action === "accept" ? "accept_group_invitation" : "reject_group_invitation";
+  const { error } = await db.rpc(functionName, { p_invitation_id: invitationId });
 
   if (error) {
-    alert(
-      "Groepsuitnodiging verwerken is niet gelukt: " +
-      error.message
-    );
+    alert("Groepsuitnodiging verwerken is niet gelukt: " + error.message);
     return;
   }
 
   await loadRequests();
   await loadGroups();
-
-  if (action === "accept") {
-    alert("Je hebt de groepsuitnodiging aanvaard!");
-  }
+  if (action === "accept") alert("Je hebt de groepsuitnodiging aanvaard!");
 }
 
 /* VRIENDEN LADEN */
@@ -659,7 +566,6 @@ async function handleGroupInvitation(invitationId, action) {
 async function loadFriends() {
   const list = $("friends-list");
   const options = $("group-friend-options");
-
   list.replaceChildren();
   options.replaceChildren();
   friendProfiles = [];
@@ -674,7 +580,6 @@ async function loadFriends() {
     list.textContent = "Vrienden laden is niet gelukt: " + error.message;
     return;
   }
-
   if (!data.length) {
     list.textContent = "Je hebt nog geen vrienden toegevoegd.";
     options.textContent = "Voeg eerst vrienden toe.";
@@ -682,39 +587,30 @@ async function loadFriends() {
   }
 
   const addedFriendIds = new Set();
-
   for (const friendship of data) {
     const friendId = friendship.requester_id === currentUser.id
       ? friendship.addressee_id : friendship.requester_id;
-
     if (addedFriendIds.has(friendId)) continue;
     addedFriendIds.add(friendId);
 
     const profile = await getProfile(friendId);
     if (!profile) continue;
-
     friendProfiles.push(profile);
 
     const button = safeElement("button", "friend-item");
     const info = safeElement("div", "person-info");
-
     info.style.display = "flex";
     info.style.flexDirection = "row";
     info.style.alignItems = "center";
     info.style.justifyContent = "flex-start";
     info.style.gap = "12px";
-
-    info.append(
-      avatarElement(profile),
-      safeElement("span", "", profile.username)
-    );
+    info.append(avatarElement(profile), safeElement("span", "", profile.username));
 
     button.style.display = "flex";
     button.style.flexDirection = "row";
     button.style.alignItems = "center";
     button.style.justifyContent = "flex-start";
     button.style.gap = "12px";
-
     button.append(info);
     button.addEventListener("click", () => openPrivateChat(profile));
     list.append(button);
@@ -724,27 +620,53 @@ async function loadFriends() {
     checkbox.type = "checkbox";
     checkbox.value = profile.id;
     checkbox.className = "group-friend-checkbox";
-
     label.append(checkbox, document.createTextNode(profile.username));
     options.append(label);
   }
 }
 
-/* PRIVÉCHAT */
+/* PRIVÉCHAT EN PERSOONLIJKE BIJNAAM */
 
-async function openPrivateChat(friend) {
-  clearPendingAttachment();
-  activeChat = { type: "private", id: friend.id, friend };
+async function getFriendNickname(friendId) {
+  const { data, error } = await db
+    .from("friend_nicknames")
+    .select("nickname")
+    .eq("user_id", currentUser.id)
+    .eq("friend_id", friendId)
+    .maybeSingle();
 
+  if (error) {
+    console.error("Bijnaam ophalen:", error);
+    return "";
+  }
+  return data?.nickname || "";
+}
+
+function renderPrivateChatHeader() {
+  if (!activeChat || activeChat.type !== "private") return;
+
+  const friend = activeChat.friend;
   const title = $("conversation-title");
-  const chatHeader = safeElement("div", "private-chat-header");
-
-  chatHeader.style.display = "flex";
-  chatHeader.style.flexDirection = "row";
-  chatHeader.style.flexWrap = "nowrap";
-  chatHeader.style.alignItems = "center";
-  chatHeader.style.justifyContent = "flex-start";
-  chatHeader.style.gap = "12px";
+  const header = safeElement("button", "private-chat-header");
+  header.type = "button";
+  header.style.display = "flex";
+  header.style.flexDirection = "row";
+  header.style.flexWrap = "nowrap";
+  header.style.alignItems = "center";
+  header.style.justifyContent = "flex-start";
+  header.style.gap = "12px";
+  header.style.background = "transparent";
+  header.style.backgroundColor = "transparent";
+  header.style.border = "none";
+  header.style.boxShadow = "none";
+  header.style.outline = "none";
+  header.style.color = "inherit";
+  header.style.padding = "0";
+  header.style.margin = "0";
+  header.style.font = "inherit";
+  header.style.textAlign = "left";
+  header.style.cursor = "pointer";
+  header.style.width = "auto";
 
   const friendAvatar = avatarElement(friend);
   friendAvatar.style.display = "inline-flex";
@@ -757,26 +679,128 @@ async function openPrivateChat(friend) {
   friendInfo.style.flexDirection = "column";
   friendInfo.style.alignItems = "flex-start";
   friendInfo.style.justifyContent = "center";
-
   friendInfo.append(
-    safeElement("h2", "", friend.username),
+    safeElement("h2", "", friend.nickname || friend.username),
     safeElement("p", "", "Privégesprek")
   );
 
-  chatHeader.append(friendAvatar, friendInfo);
-  title.replaceChildren(chatHeader);
+  header.append(friendAvatar, friendInfo);
+  header.addEventListener("click", openPrivateSettings);
+  title.replaceChildren(header);
+}
 
+async function openPrivateChat(friend) {
+  clearPendingAttachment();
+  const nickname = await getFriendNickname(friend.id);
+  activeChat = {
+    type: "private",
+    id: friend.id,
+    friend: { ...friend, nickname }
+  };
+
+  renderPrivateChatHeader();
   $("message-form").hidden = false;
   $("message-input").focus();
   closePlusMenu();
   await loadMessages();
 }
 
+async function openPrivateSettings() {
+  if (!activeChat || activeChat.type !== "private") return;
+
+  const friend = activeChat.friend;
+  $("private-edit-message").textContent = "";
+  $("friend-nickname").value = friend.nickname || "";
+  $("private-friend-name").textContent = friend.username;
+
+  const old = $("private-profile-preview");
+  const preview = avatarElement(friend, "avatar avatar-preview");
+  preview.id = "private-profile-preview";
+  old.replaceWith(preview);
+
+  $("private-modal").hidden = false;
+}
+
+function closePrivateSettings() {
+  if ($("private-modal")) $("private-modal").hidden = true;
+}
+
+async function saveFriendNickname(event) {
+  event.preventDefault();
+  if (!activeChat || activeChat.type !== "private") return;
+
+  const nickname = $("friend-nickname").value.trim();
+  if (nickname.length > 30) {
+    return showMessage("private-edit-message", "Een bijnaam mag maximaal 30 tekens hebben.", true);
+  }
+
+  if (!nickname) {
+    const { error } = await db
+      .from("friend_nicknames")
+      .delete()
+      .eq("user_id", currentUser.id)
+      .eq("friend_id", activeChat.id);
+
+    if (error) {
+      return showMessage("private-edit-message", "Bijnaam verwijderen is niet gelukt: " + error.message, true);
+    }
+  } else {
+    const { error } = await db
+      .from("friend_nicknames")
+      .upsert({
+        user_id: currentUser.id,
+        friend_id: activeChat.id,
+        nickname,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id,friend_id" });
+
+    if (error) {
+      return showMessage("private-edit-message", "Bijnaam opslaan is niet gelukt: " + error.message, true);
+    }
+  }
+
+  activeChat.friend.nickname = nickname;
+  renderPrivateChatHeader();
+  showMessage("private-edit-message", "Bijnaam opgeslagen!");
+  closePrivateSettings();
+}
+
+async function removeCurrentFriend() {
+  if (!activeChat || activeChat.type !== "private") return;
+
+  const friendName = activeChat.friend.username;
+  if (!confirm(`Weet je zeker dat je ${friendName} als vriend wilt verwijderen? Jullie verdwijnen allebei uit elkaars vriendenlijst.`)) {
+    return;
+  }
+
+  const friendId = activeChat.id;
+  const { error } = await db.rpc("remove_friend", {
+    p_friend_id: friendId
+  });
+
+  if (error) {
+    alert("Vriend verwijderen is niet gelukt: " + error.message);
+    return;
+  }
+
+  closePrivateSettings();
+  clearPendingAttachment();
+  activeChat = null;
+  messageLoadVersion++;
+  $("conversation-title").replaceChildren();
+  $("message-form").hidden = true;
+  $("messages").replaceChildren();
+
+  await loadFriends();
+  await loadRequests();
+  if ($("search-user").value.trim().length >= 2) await searchUsers();
+  alert("De vriend is verwijderd uit jullie vriendenlijsten.");
+}
+
 /* GROEPSFOTO WEERGEVEN */
 
 function groupAvatarElement(group, className = "avatar") {
   const avatar = safeElement("div", className);
-
   avatar.style.width = "42px";
   avatar.style.height = "42px";
   avatar.style.minWidth = "42px";
@@ -795,17 +819,14 @@ function groupAvatarElement(group, className = "avatar") {
     img.style.height = "100%";
     img.style.objectFit = "cover";
     img.style.borderRadius = "50%";
-
     img.onerror = () => {
       avatar.replaceChildren();
       avatar.textContent = (group?.name || "G")[0].toUpperCase();
     };
-
     avatar.append(img);
   } else {
     avatar.textContent = (group?.name || "G")[0].toUpperCase();
   }
-
   return avatar;
 }
 
@@ -824,14 +845,12 @@ async function loadGroups() {
     list.textContent = "Groepen laden is niet gelukt: " + error.message;
     return;
   }
-
   if (!memberships.length) {
     list.textContent = "Je zit nog niet in groepen.";
     return;
   }
 
   const ids = [...new Set(memberships.map(item => item.conversation_id))];
-
   const { data: groups, error: groupError } = await db
     .from("conversations")
     .select("id, name, is_group, group_avatar_url, created_by")
@@ -845,7 +864,6 @@ async function loadGroups() {
 
   for (const group of groups || []) {
     const button = safeElement("button", "group-item");
-
     button.style.display = "flex";
     button.style.flexDirection = "row";
     button.style.alignItems = "center";
@@ -855,7 +873,6 @@ async function loadGroups() {
     const avatar = groupAvatarElement(group);
     const name = safeElement("span", "", group.name || "Groepschat");
     name.style.textAlign = "left";
-
     button.append(avatar, name);
     button.addEventListener("click", () => openGroupChat(group));
     list.append(button);
@@ -868,45 +885,30 @@ async function loadGroups() {
 
 async function createGroup(event) {
   event.preventDefault();
-
   const name = $("group-name").value.trim();
-
   const selected = Array.from(
     document.querySelectorAll(".group-friend-checkbox:checked")
   ).map(input => input.value);
 
-  if (!name) {
-    return showMessage("group-message", "Geef je groep een naam.", true);
-  }
-
-  if (!selected.length) {
-    return showMessage("group-message", "Kies minstens één vriend.", true);
-  }
+  if (!name) return showMessage("group-message", "Geef je groep een naam.", true);
+  if (!selected.length) return showMessage("group-message", "Kies minstens één vriend.", true);
 
   showMessage("group-message", "Groep wordt aangemaakt...");
-
   const { data: authData, error: authError } = await db.auth.getUser();
 
   if (authError || !authData.user) {
     return showMessage("group-message", "Je bent niet correct ingelogd. Log opnieuw in.", true);
   }
-
   currentUser = authData.user;
 
-  const { data: group, error } = await db.rpc("create_group", {
-    p_name: name
-  });
-
+  const { data: group, error } = await db.rpc("create_group", { p_name: name });
   if (error) {
     console.error("Groep aanmaken:", error);
     return showMessage("group-message", "Groep maken is niet gelukt: " + error.message, true);
   }
-
   if (!group || !group.id) {
     return showMessage("group-message", "Supabase gaf geen geldig groepsresultaat terug.", true);
   }
-
-  /* De maker wordt meteen lid. De gekozen vrienden worden uitgenodigd. */
 
   const { error: memberError } = await db
     .from("conversation_members")
@@ -921,13 +923,11 @@ async function createGroup(event) {
   }
 
   const invitationErrors = [];
-
   for (const userId of selected) {
     const { error: inviteError } = await db.rpc("send_group_invitation", {
       p_group_id: group.id,
       p_user_id: userId
     });
-
     if (inviteError) {
       console.error("Groepsuitnodiging:", inviteError);
       invitationErrors.push(inviteError.message);
@@ -944,10 +944,7 @@ async function createGroup(event) {
   await openGroupChat(group);
 
   if (invitationErrors.length) {
-    alert(
-      "De groep is aangemaakt, maar niet alle uitnodigingen konden worden verstuurd:\n" +
-      invitationErrors.join("\n")
-    );
+    alert("De groep is aangemaakt, maar niet alle uitnodigingen konden worden verstuurd:\n" + invitationErrors.join("\n"));
   } else {
     alert("De groep is aangemaakt! Je vrienden krijgen een uitnodiging die ze eerst moeten aanvaarden.");
   }
@@ -961,7 +958,6 @@ async function openGroupChat(group) {
 
   const title = $("conversation-title");
   const header = safeElement("button", "group-chat-header");
-
   header.type = "button";
   header.style.display = "flex";
   header.style.flexDirection = "row";
@@ -969,7 +965,6 @@ async function openGroupChat(group) {
   header.style.alignItems = "center";
   header.style.justifyContent = "flex-start";
   header.style.gap = "12px";
-
   header.style.background = "transparent";
   header.style.backgroundColor = "transparent";
   header.style.border = "none";
@@ -985,7 +980,6 @@ async function openGroupChat(group) {
 
   const avatar = groupAvatarElement(group);
   const info = safeElement("div", "private-chat-info");
-
   avatar.style.width = "48px";
   avatar.style.height = "48px";
   avatar.style.minWidth = "48px";
@@ -995,7 +989,6 @@ async function openGroupChat(group) {
   info.style.flexDirection = "column";
   info.style.alignItems = "flex-start";
   info.style.justifyContent = "center";
-
   info.append(
     safeElement("h2", "", group.name || "Groepschat"),
     safeElement("p", "", "Groepsgesprek")
@@ -1003,7 +996,6 @@ async function openGroupChat(group) {
 
   header.append(avatar, info);
   header.addEventListener("click", openGroupEditor);
-
   title.replaceChildren(header);
 
   $("message-form").hidden = false;
@@ -1016,7 +1008,6 @@ async function openGroupChat(group) {
 
 function openGroupEditor() {
   if (!activeChat || activeChat.type !== "group") return;
-
   const group = activeChat.group;
 
   if (!$("group-modal")) {
@@ -1034,41 +1025,32 @@ function openGroupEditor() {
   old.replaceWith(preview);
 
   const deleteButton = $("delete-group-btn");
-  if (deleteButton) {
-    deleteButton.hidden = group.created_by !== currentUser.id;
-  }
+  if (deleteButton) deleteButton.hidden = group.created_by !== currentUser.id;
 
   closeGroupSettingsMenu();
   $("group-modal").hidden = false;
 }
+
 /* GROEPSINSTELLINGENMENU SLUITEN */
 
 function closeGroupSettingsMenu() {
   const menu = $("group-settings-menu");
   const button = $("group-settings-button");
-
   if (menu) menu.hidden = true;
-
-  if (button) {
-    button.setAttribute("aria-expanded", "false");
-  }
+  if (button) button.setAttribute("aria-expanded", "false");
 }
 
 /* GROEP BEWERKEN SLUITEN */
 
 function closeGroupEditor() {
   closeGroupSettingsMenu();
-
-  if ($("group-modal")) {
-    $("group-modal").hidden = true;
-  }
+  if ($("group-modal")) $("group-modal").hidden = true;
 }
 
 /* GROEPSNAAM EN FOTO OPSLAAN */
 
 async function saveGroupDetails(event) {
   event.preventDefault();
-
   if (!activeChat || activeChat.type !== "group") return;
 
   const group = activeChat.group;
@@ -1085,14 +1067,12 @@ async function saveGroupDetails(event) {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       return showMessage("group-edit-message", "Kies een JPG-, PNG- of WEBP-foto.", true);
     }
-
     if (file.size > 5 * 1024 * 1024) {
       return showMessage("group-edit-message", "De foto mag maximaal 5 MB zijn.", true);
     }
 
     const extension = file.type === "image/png" ? "png" :
       file.type === "image/webp" ? "webp" : "jpg";
-
     const path = `${currentUser.id}/groups/${group.id}/${crypto.randomUUID()}.${extension}`;
 
     const { error: uploadError } = await db.storage
@@ -1111,7 +1091,6 @@ async function saveGroupDetails(event) {
   }
 
   showMessage("group-edit-message", "Groep wordt opgeslagen...");
-
   const { error } = await db.rpc("update_group_details", {
     p_group_id: group.id,
     p_name: name,
@@ -1124,7 +1103,6 @@ async function saveGroupDetails(event) {
 
   group.name = name;
   group.group_avatar_url = avatarUrl;
-
   closeGroupEditor();
   await loadGroups();
   await openGroupChat(group);
@@ -1160,14 +1138,10 @@ if ($("group-avatar-file")) {
 
 async function leaveCurrentGroup() {
   if (!activeChat || activeChat.type !== "group") return;
-
   if (!confirm("Weet je zeker dat je deze groep wilt verlaten?")) return;
 
   const groupId = activeChat.id;
-
-  const { error } = await db.rpc("leave_group", {
-    p_group_id: groupId
-  });
+  const { error } = await db.rpc("leave_group", { p_group_id: groupId });
 
   if (error) {
     alert("Groep verlaten is niet gelukt: " + error.message);
@@ -1179,7 +1153,6 @@ async function leaveCurrentGroup() {
   $("conversation-title").replaceChildren();
   $("message-form").hidden = true;
   $("messages").replaceChildren();
-
   await loadGroups();
 }
 
@@ -1198,10 +1171,7 @@ async function deleteCurrentGroup() {
   }
 
   const groupId = activeChat.id;
-
-  const { error } = await db.rpc("delete_group", {
-    p_group_id: groupId
-  });
+  const { error } = await db.rpc("delete_group", { p_group_id: groupId });
 
   if (error) {
     alert("Groep verwijderen is niet gelukt: " + error.message);
@@ -1213,7 +1183,6 @@ async function deleteCurrentGroup() {
   $("conversation-title").replaceChildren();
   $("message-form").hidden = true;
   $("messages").replaceChildren();
-
   await loadGroups();
 }
 
@@ -1227,7 +1196,6 @@ function getDateKey(dateString) {
 function isToday(dateString) {
   const date = new Date(dateString);
   const today = new Date();
-
   return date.getFullYear() === today.getFullYear() &&
     date.getMonth() === today.getMonth() &&
     date.getDate() === today.getDate();
@@ -1264,7 +1232,6 @@ async function loadMessages() {
   }
 
   container.replaceChildren();
-
   const messages = data || [];
 
   if (!messages.length) {
@@ -1289,22 +1256,18 @@ async function loadMessages() {
       activeChat.type !== chatType || activeChat.id !== chatId) return;
 
   let previousDate = "";
-
   for (const message of messages) {
     const dateKey = getDateKey(message.created_at);
-
     if (dateKey !== previousDate) {
       container.append(safeElement("div", "date-separator"));
       previousDate = dateKey;
     }
-
     displayMessage(message, profileCache[message.sender_id] || { username: "?" });
   }
 
   if (messages.length && !isToday(messages[messages.length - 1].created_at)) {
     container.append(safeElement("div", "date-separator"));
   }
-
   container.scrollTop = container.scrollHeight;
 }
 
@@ -1312,7 +1275,6 @@ async function loadMessages() {
 
 function parseFileMessage(content) {
   if (!content.startsWith("WASTAMA_FILE:")) return null;
-
   try {
     return JSON.parse(content.slice("WASTAMA_FILE:".length));
   } catch {
@@ -1325,11 +1287,9 @@ function parseFileMessage(content) {
 function displayMessage(message, senderProfile) {
   const container = $("messages");
   const own = message.sender_id === currentUser.id;
-
   const row = safeElement("div", own ? "message-row own" : "message-row theirs");
   const avatar = avatarElement(senderProfile || { username: "?" });
   const bubble = safeElement("div", "message-bubble");
-
   const attachment = parseFileMessage(message.content);
 
   if (attachment) {
@@ -1352,7 +1312,6 @@ function displayMessage(message, senderProfile) {
       video.preload = "metadata";
       link.replaceChildren(video);
     }
-
     bubble.append(link);
   } else {
     bubble.textContent = message.content;
@@ -1366,10 +1325,8 @@ function displayMessage(message, senderProfile) {
 
 function clearPendingAttachment() {
   pendingAttachment = null;
-
   const input = $("attachment-file");
   const name = $("attachment-name");
-
   if (input) input.value = "";
   if (name) name.replaceChildren();
 }
@@ -1384,7 +1341,6 @@ function showPendingAttachment(file) {
   const cancel = safeElement("button", "small secondary", "Annuleren");
   cancel.type = "button";
   cancel.addEventListener("click", clearPendingAttachment);
-
   name.append(cancel);
 }
 
@@ -1392,20 +1348,17 @@ function showPendingAttachment(file) {
 
 async function sendMessage(event) {
   event.preventDefault();
-
   if (!activeChat) return;
 
   const input = $("message-input");
   const content = input.value.trim();
   const file = pendingAttachment;
-
   if (!content && !file) return;
 
   const chatAtSend = { ...activeChat };
   const submitButton = $("message-form").querySelector(
     'button[type="submit"], input[type="submit"]'
   );
-
   if (submitButton) submitButton.disabled = true;
 
   try {
@@ -1419,11 +1372,9 @@ async function sendMessage(event) {
           contentType: file.type || "application/octet-stream",
           cacheControl: "3600"
         });
-
       if (uploadError) throw uploadError;
 
       const { data: publicData } = db.storage.from(FILE_BUCKET).getPublicUrl(path);
-
       const attachmentMessage = {
         sender_id: currentUser.id,
         content: "WASTAMA_FILE:" + JSON.stringify({
@@ -1441,10 +1392,7 @@ async function sendMessage(event) {
         attachmentMessage.group_id = chatAtSend.id;
       }
 
-      const { error: attachmentError } = await db
-        .from("messages")
-        .insert(attachmentMessage);
-
+      const { error: attachmentError } = await db.from("messages").insert(attachmentMessage);
       if (attachmentError) throw attachmentError;
     }
 
@@ -1470,15 +1418,9 @@ async function sendMessage(event) {
     clearPendingAttachment();
     closePlusMenu();
     await loadMessages();
-
   } catch (error) {
     console.error("Bericht versturen:", error);
-
-    alert(
-      "Bericht versturen is niet gelukt: " +
-      (error.message || "Onbekende fout.")
-    );
-
+    alert("Bericht versturen is niet gelukt: " + (error.message || "Onbekende fout."));
   } finally {
     if (submitButton) submitButton.disabled = false;
   }
@@ -1488,7 +1430,6 @@ async function sendMessage(event) {
 
 function uploadAttachment(file) {
   if (!activeChat || !file) return;
-
   if (file.size > MAX_FILE_SIZE) {
     alert("Dit bestand is te groot. Maximum is 20 MB.");
     clearPendingAttachment();
@@ -1496,16 +1437,9 @@ function uploadAttachment(file) {
   }
 
   const allowed = [
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "image/gif",
-    "video/mp4",
-    "video/webm",
-    "video/quicktime",
-    "application/pdf",
-    "text/plain",
-    "application/msword",
+    "image/jpeg", "image/png", "image/webp", "image/gif",
+    "video/mp4", "video/webm", "video/quicktime",
+    "application/pdf", "text/plain", "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/vnd.ms-excel",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1518,7 +1452,6 @@ function uploadAttachment(file) {
     clearPendingAttachment();
     return;
   }
-
   pendingAttachment = file;
   showPendingAttachment(file);
 }
@@ -1554,7 +1487,6 @@ document.querySelectorAll("[data-emoji]").forEach(button => {
     const emoji = button.dataset.emoji;
     const start = input.selectionStart;
     const end = input.selectionEnd;
-
     input.value = input.value.slice(0, start) + emoji + input.value.slice(end);
     input.focus();
     input.setSelectionRange(start + emoji.length, start + emoji.length);
@@ -1574,7 +1506,6 @@ async function startRealtime() {
     realtimeChannel = null;
     await db.removeChannel(oldChannel);
   }
-
   if (!currentUser) return;
 
   realtimeChannel = db
@@ -1595,7 +1526,6 @@ async function startRealtime() {
           (message.sender_id === activeChat.id &&
            message.receiver_id === currentUser.id &&
            !message.group_id);
-
         if (match) await loadMessages();
       }
 
@@ -1610,25 +1540,18 @@ async function startRealtime() {
 
 async function startApp() {
   const { data, error } = await db.auth.getUser();
-
   if (error || !data.user) {
     showAuth();
     return;
   }
 
   const userId = data.user.id;
-
   if (appStartedUserId === userId) return;
-
-  if (appStartPromise && currentUser?.id === userId) {
-    return appStartPromise;
-  }
+  if (appStartPromise && currentUser?.id === userId) return appStartPromise;
 
   currentUser = data.user;
-
   appStartPromise = (async () => {
     showChat();
-
     await loadProfile();
     if (currentUser?.id !== userId || !currentProfile) return;
 
@@ -1661,22 +1584,15 @@ $("delete-account-btn").addEventListener("click", deleteOwnAccount);
 
 $("settings-button").addEventListener("click", event => {
   event.stopPropagation();
-
   const menu = $("settings-menu");
   menu.hidden = !menu.hidden;
-
-  $("settings-button").setAttribute(
-    "aria-expanded",
-    String(!menu.hidden)
-  );
+  $("settings-button").setAttribute("aria-expanded", String(!menu.hidden));
 });
 
 $("settings-close").addEventListener("click", closeSettingsMenu);
 
 document.addEventListener("click", event => {
-  if (!event.target.closest(".settings-wrap")) {
-    closeSettingsMenu();
-  }
+  if (!event.target.closest(".settings-wrap")) closeSettingsMenu();
 });
 
 $("profile-button").addEventListener("click", openProfileEditor);
@@ -1696,6 +1612,20 @@ $("cancel-group").addEventListener("click", () => {
 
 $("group-form").addEventListener("submit", createGroup);
 
+/* PRIVÉCHATINSTELLINGEN KNOPPEN */
+
+if ($("private-edit-form")) {
+  $("private-edit-form").addEventListener("submit", saveFriendNickname);
+}
+
+if ($("close-private-modal")) {
+  $("close-private-modal").addEventListener("click", closePrivateSettings);
+}
+
+if ($("remove-friend-btn")) {
+  $("remove-friend-btn").addEventListener("click", removeCurrentFriend);
+}
+
 /* GROEPSINSTELLINGEN KNOPPEN */
 
 if ($("group-edit-form")) {
@@ -1709,14 +1639,9 @@ if ($("close-group-modal")) {
 if ($("group-settings-button")) {
   $("group-settings-button").addEventListener("click", event => {
     event.stopPropagation();
-
     const menu = $("group-settings-menu");
     menu.hidden = !menu.hidden;
-
-    $("group-settings-button").setAttribute(
-      "aria-expanded",
-      String(!menu.hidden)
-    );
+    $("group-settings-button").setAttribute("aria-expanded", String(!menu.hidden));
   });
 }
 
@@ -1733,9 +1658,7 @@ if ($("leave-group-btn")) {
 }
 
 document.addEventListener("click", event => {
-  if (!event.target.closest(".group-settings-wrap")) {
-    closeGroupSettingsMenu();
-  }
+  if (!event.target.closest(".group-settings-wrap")) closeGroupSettingsMenu();
 });
 
 /* AUTOMATISCH INGELOGD BLIJVEN */
@@ -1755,18 +1678,19 @@ db.auth.onAuthStateChange((event, session) => {
     appStartPromise = null;
     messageLoadVersion++;
     renderedMessageIds = new Set();
+    renderedMessageIds = new Set();
     renderedMessagesChatKey = null;
     lastRenderedMessageDate = "";
     pendingAttachment = null;
 
     $("messages").replaceChildren();
+    if ($("private-modal")) $("private-modal").hidden = true;
 
     if (realtimeChannel) {
       const oldChannel = realtimeChannel;
       realtimeChannel = null;
       db.removeChannel(oldChannel);
     }
-
     showAuth();
   }
 });
