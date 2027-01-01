@@ -1,4 +1,3 @@
-
 const SUPABASE_URL = "https://vjijknvdgrkdrwcspdsj.supabase.co";
 const SUPABASE_KEY = "sb_publishable_OzBRyraa_HP7qflDvdmzPw_lR6PWFIV";
 
@@ -258,7 +257,7 @@ async function loadProfile() {
     .single();
 
   if (error) {
-    showMessage("auth-message", "Profiel laden is niet gelukt: " + error.message, true);
+        showMessage("auth-message", "Profiel laden is niet gelukt: " + error.message, true);
     return;
   }
 
@@ -537,8 +536,7 @@ async function loadRequests() {
     const item = safeElement("div", "user-item");
     const info = safeElement("div", "person-info");
     info.append(avatarElement(profile), safeElement("span", "", profile.username));
-
-    const accept = safeElement("button", "small", "Accepteren");
+        const accept = safeElement("button", "small", "Accepteren");
     accept.addEventListener("click", () => handleRequest(request.id, "accept"));
 
     const reject = safeElement("button", "small secondary", "Weigeren");
@@ -668,6 +666,26 @@ async function openPrivateChat(friend) {
   closePlusMenu();
   await loadMessages();
 }
+/* GROEPSFOTO WEERGEVEN */
+
+function groupAvatarElement(group, className = "avatar") {
+  const avatar = safeElement("div", className);
+
+  if (group?.group_avatar_url) {
+    const img = document.createElement("img");
+    img.src = group.group_avatar_url;
+    img.alt = "Groepsfoto";
+    img.onerror = () => {
+      avatar.replaceChildren();
+      avatar.textContent = (group?.name || "G")[0].toUpperCase();
+    };
+    avatar.append(img);
+  } else {
+    avatar.textContent = (group?.name || "G")[0].toUpperCase();
+  }
+
+  return avatar;
+}
 
 /* GROEPEN LADEN */
 
@@ -694,7 +712,7 @@ async function loadGroups() {
 
   const { data: groups, error: groupError } = await db
     .from("conversations")
-    .select("id, name, is_group")
+    .select("id, name, is_group, group_avatar_url, created_by")
     .in("id", ids)
     .eq("is_group", true);
 
@@ -704,7 +722,11 @@ async function loadGroups() {
   }
 
   for (const group of groups || []) {
-    const button = safeElement("button", "group-item", "▣ " + (group.name || "Groepschat"));
+    const button = safeElement("button", "group-item");
+    button.append(
+      groupAvatarElement(group),
+      safeElement("span", "", group.name || "Groepschat")
+    );
     button.addEventListener("click", () => openGroupChat(group));
     list.append(button);
   }
@@ -733,50 +755,29 @@ async function createGroup(event) {
 
   showMessage("group-message", "Groep wordt aangemaakt...");
 
-  // Controleer of de gebruiker nog ingelogd is.
   const { data: authData, error: authError } = await db.auth.getUser();
 
   if (authError || !authData.user) {
-    return showMessage(
-      "group-message",
-      "Je bent niet correct ingelogd. Log opnieuw in.",
-      true
-    );
+    return showMessage("group-message", "Je bent niet correct ingelogd. Log opnieuw in.", true);
   }
 
   currentUser = authData.user;
 
-  // Maak de groep aan via de beveiligde Supabase-functie.
   const { data: group, error } = await db.rpc("create_group", {
     p_name: name
   });
 
   if (error) {
     console.error("Groep aanmaken:", error);
-
-    return showMessage(
-      "group-message",
-      "Groep maken is niet gelukt: " + error.message,
-      true
-    );
+    return showMessage("group-message", "Groep maken is niet gelukt: " + error.message, true);
   }
 
   if (!group || !group.id) {
-    console.error("Ongeldig groepsresultaat:", group);
-
-    return showMessage(
-      "group-message",
-      "De groep is aangemaakt, maar Supabase gaf geen geldig groepsresultaat terug.",
-      true
-    );
+    return showMessage("group-message", "Supabase gaf geen geldig groepsresultaat terug.", true);
   }
 
-  // Voeg de maker en de gekozen vrienden toe.
   const members = [
-    {
-      conversation_id: group.id,
-      user_id: authData.user.id
-    },
+    { conversation_id: group.id, user_id: authData.user.id },
     ...selected.map(userId => ({
       conversation_id: group.id,
       user_id: userId
@@ -789,33 +790,40 @@ async function createGroup(event) {
 
   if (memberError) {
     console.error("Groepsleden toevoegen:", memberError);
-
-    return showMessage(
-      "De groep is aangemaakt, maar leden toevoegen is niet gelukt: " +
-        memberError.message,
-      true
-    );
+    return showMessage("group-message", "De groep is aangemaakt, maar leden toevoegen is niet gelukt: " + memberError.message, true);
   }
 
   $("group-name").value = "";
-
   document.querySelectorAll(".group-friend-checkbox").forEach(box => {
     box.checked = false;
   });
-
   $("group-form").hidden = true;
 
   await loadGroups();
   await openGroupChat(group);
 }
 
+/* GROEPSGESPREK OPENEN */
+
 async function openGroupChat(group) {
   activeChat = { type: "group", id: group.id, group };
 
-  $("conversation-title").replaceChildren(
+  const title = $("conversation-title");
+  const header = safeElement("button", "group-chat-header");
+  header.type = "button";
+
+  const avatar = groupAvatarElement(group);
+  const info = safeElement("div", "private-chat-info");
+
+  info.append(
     safeElement("h2", "", group.name || "Groepschat"),
     safeElement("p", "", "Groepsgesprek")
   );
+
+  header.append(avatar, info);
+  header.addEventListener("click", openGroupEditor);
+
+  title.replaceChildren(header);
 
   $("message-form").hidden = false;
   $("message-input").focus();
@@ -823,32 +831,222 @@ async function openGroupChat(group) {
   await loadMessages();
 }
 
-/* DATUMLABELS */
+/* GROEP BEWERKEN OPENEN */
 
-function getDateLabel(dateString) {
-  const date = new Date(dateString);
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
+function openGroupEditor() {
+  if (!activeChat || activeChat.type !== "group") return;
 
-  const sameDay = (a, b) =>
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate();
+  const group = activeChat.group;
 
-  if (sameDay(date, today)) return "Vandaag";
-  if (sameDay(date, yesterday)) return "Gisteren";
+  if (!$("group-modal")) {
+    alert("De groepsinstellingen worden nog toegevoegd aan index.html.");
+    return;
+  }
 
-  return date.toLocaleDateString("nl-BE", {
-    day: "numeric",
-    month: "long",
-    year: "numeric"
+  $("group-edit-name").value = group.name || "";
+  $("group-avatar-file").value = "";
+  $("group-edit-message").textContent = "";
+
+  const old = $("group-profile-preview");
+  const preview = groupAvatarElement(group, "avatar avatar-preview");
+  preview.id = "group-profile-preview";
+  old.replaceWith(preview);
+
+  const deleteButton = $("delete-group-btn");
+  if (deleteButton) {
+    deleteButton.hidden = group.created_by !== currentUser.id;
+  }
+
+  closeGroupSettingsMenu();
+  $("group-modal").hidden = false;
+}
+
+/* GROEPSINSTELLINGENMENU SLUITEN */
+
+function closeGroupSettingsMenu() {
+  const menu = $("group-settings-menu");
+  const button = $("group-settings-button");
+
+  if (menu) menu.hidden = true;
+
+  if (button) {
+    button.setAttribute("aria-expanded", "false");
+  }
+}
+
+/* GROEP BEWERKEN SLUITEN */
+
+function closeGroupEditor() {
+  closeGroupSettingsMenu();
+
+  if ($("group-modal")) {
+    $("group-modal").hidden = true;
+  }
+}
+
+/* GROEPSNAAM EN FOTO OPSLAAN */
+
+async function saveGroupDetails(event) {
+  event.preventDefault();
+
+  if (!activeChat || activeChat.type !== "group") return;
+
+  const group = activeChat.group;
+  const name = $("group-edit-name").value.trim();
+  const file = $("group-avatar-file").files[0];
+
+  if (!name) {
+    return showMessage("group-edit-message", "De groepsnaam mag niet leeg zijn.", true);
+  }
+
+  let avatarUrl = group.group_avatar_url || null;
+
+  if (file) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      return showMessage("group-edit-message", "Kies een JPG-, PNG- of WEBP-foto.", true);
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      return showMessage("group-edit-message", "De foto mag maximaal 5 MB zijn.", true);
+    }
+
+    const extension = file.type === "image/png" ? "png" :
+      file.type === "image/webp" ? "webp" : "jpg";
+
+    const path = `${currentUser.id}/groups/${group.id}/${crypto.randomUUID()}.${extension}`;
+
+    const { error: uploadError } = await db.storage
+      .from("avatars")
+      .upload(path, file, {
+        contentType: file.type,
+        cacheControl: "3600"
+      });
+
+    if (uploadError) {
+      return showMessage("group-edit-message", "Groepsfoto uploaden is niet gelukt: " + uploadError.message, true);
+    }
+
+    const { data: publicData } = db.storage.from("avatars").getPublicUrl(path);
+    avatarUrl = publicData.publicUrl;
+  }
+
+  showMessage("group-edit-message", "Groep wordt opgeslagen...");
+
+  const { error } = await db.rpc("update_group_details", {
+    p_group_id: group.id,
+    p_name: name,
+    p_avatar_url: avatarUrl
+  });
+
+  if (error) {
+    return showMessage("group-edit-message", "Opslaan is niet gelukt: " + error.message, true);
+  }
+
+  group.name = name;
+  group.group_avatar_url = avatarUrl;
+
+  closeGroupEditor();
+  await loadGroups();
+  await openGroupChat(group);
+}
+
+/* GROEPSFOTO VOORBEELD */
+
+if ($("group-avatar-file")) {
+  $("group-avatar-file").addEventListener("change", () => {
+    const file = $("group-avatar-file").files[0];
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      showMessage("group-edit-message", "Kies een JPG-, PNG- of WEBP-foto.", true);
+      return;
+    }
+
+    const preview = $("group-profile-preview");
+    preview.replaceChildren();
+
+    const img = document.createElement("img");
+    img.src = URL.createObjectURL(file);
+    img.alt = "Nieuwe groepsfoto";
+    preview.append(img);
   });
 }
+
+/* GROEP VERLATEN */
+
+async function leaveCurrentGroup() {
+  if (!activeChat || activeChat.type !== "group") return;
+
+  if (!confirm("Weet je zeker dat je deze groep wilt verlaten?")) return;
+
+  const groupId = activeChat.id;
+
+  const { error } = await db.rpc("leave_group", {
+    p_group_id: groupId
+  });
+
+  if (error) {
+    alert("Groep verlaten is niet gelukt: " + error.message);
+    return;
+  }
+
+  closeGroupEditor();
+  activeChat = null;
+  $("conversation-title").replaceChildren();
+  $("message-form").hidden = true;
+  $("messages").replaceChildren();
+
+  await loadGroups();
+}
+
+/* GROEP VERWIJDEREN */
+
+async function deleteCurrentGroup() {
+  if (!activeChat || activeChat.type !== "group") return;
+
+  if (activeChat.group.created_by !== currentUser.id) {
+    alert("Alleen de maker kan deze groep verwijderen.");
+    return;
+  }
+
+  if (!confirm("Weet je zeker dat je deze groep definitief wilt verwijderen? Alle berichten verdwijnen ook.")) {
+    return;
+  }
+
+  const groupId = activeChat.id;
+
+  const { error } = await db.rpc("delete_group", {
+    p_group_id: groupId
+  });
+
+  if (error) {
+    alert("Groep verwijderen is niet gelukt: " + error.message);
+    return;
+  }
+
+  closeGroupEditor();
+  activeChat = null;
+  $("conversation-title").replaceChildren();
+  $("message-form").hidden = true;
+  $("messages").replaceChildren();
+
+  await loadGroups();
+}
+
+/* DATUMS */
 
 function getDateKey(dateString) {
   const d = new Date(dateString);
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function isToday(dateString) {
+  const date = new Date(dateString);
+  const today = new Date();
+
+  return date.getFullYear() === today.getFullYear() &&
+    date.getMonth() === today.getMonth() &&
+    date.getDate() === today.getDate();
 }
 
 /* BERICHTEN LADEN */
@@ -859,15 +1057,7 @@ async function loadMessages() {
   const loadVersion = ++messageLoadVersion;
   const chatType = activeChat.type;
   const chatId = activeChat.id;
-  const chatKey = `${currentUser.id}:${chatType}:${chatId}`;
   const container = $("messages");
-
-  if (renderedMessagesChatKey !== chatKey) {
-    container.replaceChildren();
-    renderedMessageIds = new Set();
-    lastRenderedMessageDate = "";
-    renderedMessagesChatKey = chatKey;
-  }
 
   let query = db.from("messages").select("*").order("created_at", { ascending: true });
 
@@ -885,61 +1075,50 @@ async function loadMessages() {
       activeChat.type !== chatType || activeChat.id !== chatId) return;
 
   if (error) {
-    console.error(error);
-    if (!renderedMessageIds.size) {
-      container.textContent = "Berichten laden is niet gelukt: " + error.message;
-    }
+    container.textContent = "Berichten laden is niet gelukt: " + error.message;
     return;
   }
 
-  const newMessages = (data || []).filter(message =>
-    !renderedMessageIds.has(message.id)
-  );
+  container.replaceChildren();
 
-  if (!newMessages.length) {
-    if (!data?.length && !renderedMessageIds.size) {
-      container.replaceChildren();
-      container.append(safeElement("div", "empty-chat", "Nog geen berichten. Begin het gesprek!"));
-    }
-    return;
+  const messages = data || [];
+
+  if (!messages.length) {
+    container.append(safeElement("div", "empty-chat", "Nog geen berichten. Begin het gesprek!"));
   }
 
-  const missingProfileIds = [...new Set(newMessages.map(message => message.sender_id))]
+  const missingIds = [...new Set(messages.map(message => message.sender_id))]
     .filter(id => !profileCache[id]);
 
-  if (missingProfileIds.length) {
-    const { data: profiles, error: profileError } = await db
+  if (missingIds.length) {
+    const { data: profiles } = await db
       .from("profiles")
       .select("id, username, avatar_url")
-      .in("id", missingProfileIds);
+      .in("id", missingIds);
 
-    if (loadVersion !== messageLoadVersion || !activeChat ||
-        activeChat.type !== chatType || activeChat.id !== chatId) return;
-
-    if (profileError) {
-      console.error("Profielen laden is niet gelukt:", profileError);
-    } else {
-      for (const profile of profiles || []) {
-        profileCache[profile.id] = profile;
-      }
+    for (const profile of profiles || []) {
+      profileCache[profile.id] = profile;
     }
   }
 
   if (loadVersion !== messageLoadVersion || !activeChat ||
       activeChat.type !== chatType || activeChat.id !== chatId) return;
 
-  container.querySelector(".empty-chat")?.remove();
+  let previousDate = "";
 
-  for (const message of newMessages) {
+  for (const message of messages) {
     const dateKey = getDateKey(message.created_at);
 
-    if (dateKey !== lastRenderedMessageDate) {
-      container.append(safeElement("div", "date-separator", getDateLabel(message.created_at)));
-      lastRenderedMessageDate = dateKey;
+    if (dateKey !== previousDate) {
+      container.append(safeElement("div", "date-separator"));
+      previousDate = dateKey;
     }
 
     displayMessage(message, profileCache[message.sender_id] || { username: "?" });
-    renderedMessageIds.add(message.id);
+  }
+
+  if (messages.length && !isToday(messages[messages.length - 1].created_at)) {
+    container.append(safeElement("div", "date-separator"));
   }
 
   container.scrollTop = container.scrollHeight;
@@ -1048,9 +1227,7 @@ async function uploadAttachment(file) {
   const allowed = [
     "image/jpeg", "image/png", "image/webp", "image/gif",
     "video/mp4", "video/webm", "video/quicktime",
-    "application/pdf",
-    "text/plain",
-    "application/msword",
+    "application/pdf", "text/plain", "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/vnd.ms-excel",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1288,6 +1465,48 @@ $("cancel-group").addEventListener("click", () => {
 });
 
 $("group-form").addEventListener("submit", createGroup);
+
+/* GROEPSINSTELLINGEN KNOPPEN */
+
+if ($("group-edit-form")) {
+  $("group-edit-form").addEventListener("submit", saveGroupDetails);
+}
+
+if ($("close-group-modal")) {
+  $("close-group-modal").addEventListener("click", closeGroupEditor);
+}
+
+if ($("group-settings-button")) {
+  $("group-settings-button").addEventListener("click", event => {
+    event.stopPropagation();
+
+    const menu = $("group-settings-menu");
+    menu.hidden = !menu.hidden;
+
+    $("group-settings-button").setAttribute(
+      "aria-expanded",
+      String(!menu.hidden)
+    );
+  });
+}
+
+if ($("group-settings-close")) {
+  $("group-settings-close").addEventListener("click", closeGroupSettingsMenu);
+}
+
+if ($("delete-group-btn")) {
+  $("delete-group-btn").addEventListener("click", deleteCurrentGroup);
+}
+
+if ($("leave-group-btn")) {
+  $("leave-group-btn").addEventListener("click", leaveCurrentGroup);
+}
+
+document.addEventListener("click", event => {
+  if (!event.target.closest(".group-settings-wrap")) {
+    closeGroupSettingsMenu();
+  }
+});
 
 /* AUTOMATISCH INGELOGD BLIJVEN */
 
