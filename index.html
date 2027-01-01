@@ -219,6 +219,49 @@
       </form>
     </div>
 
+    <!-- PRIVÉCHATINSTELLINGEN -->
+    <div id="private-modal" class="modal" hidden>
+      <form id="private-edit-form" class="modal-card">
+
+        <div class="modal-header">
+          <h2>Chatinstellingen</h2>
+        </div>
+
+        <div class="private-friend-preview">
+          <span id="private-profile-preview" class="avatar avatar-preview">?</span>
+          <h3 id="private-friend-name"></h3>
+        </div>
+
+        <label for="friend-nickname">Bijnaam toevoegen</label>
+        <input
+          id="friend-nickname"
+          maxlength="30"
+          placeholder="Geef deze vriend een bijnaam"
+        >
+
+        <p class="form-hint">
+          Deze bijnaam is alleen zichtbaar voor jou. De echte gebruikersnaam verandert niet.
+        </p>
+
+        <p id="private-edit-message" class="message"></p>
+
+        <button type="submit">Bijnaam opslaan</button>
+
+        <button
+          type="button"
+          id="remove-friend-btn"
+          class="delete-account-button"
+        >
+          Verwijder als vriend
+        </button>
+
+        <button type="button" id="close-private-modal" class="secondary">
+          Sluiten
+        </button>
+
+      </form>
+    </div>
+
   </div>
 
   <script src="script.js"></script>
