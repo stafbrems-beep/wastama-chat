@@ -813,3 +813,21 @@ input::placeholder {
   width: 0;
   height: 0;
 }
+/* ZIJBALK: SCROLLBALK VOLLEDIG VERBERGEN */
+.sidebar {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  overflow-y: auto !important;
+}
+
+.sidebar::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.sidebar::-webkit-scrollbar-thumb,
+.sidebar::-webkit-scrollbar-track {
+  display: none !important;
+  background: transparent !important;
+}
