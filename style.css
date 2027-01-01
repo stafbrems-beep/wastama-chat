@@ -278,6 +278,11 @@ input::placeholder {
   cursor: pointer;
 }
 
+.group-item:hover,
+.friend-item:hover {
+  background: #223958;
+}
+
 .group-create-button {
   width: 100%;
   margin-top: 12px;
@@ -339,15 +344,17 @@ input::placeholder {
   font-size: 13px;
 }
 
-/* NIEUWE KOP VAN DE PRIVÉCHAT */
+/* PRIVÉCHAT-KOP */
 
-.private-chat-header {
+.private-chat-header,
+.group-chat-header {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.private-chat-header > .avatar {
+.private-chat-header > .avatar,
+.group-chat-header > .avatar {
   width: 48px;
   height: 48px;
   font-size: 17px;
@@ -369,6 +376,32 @@ input::placeholder {
   color: var(--muted);
   font-size: 12px;
 }
+
+.group-chat-header {
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 12px;
+  transition: background 0.15s;
+}
+
+.group-chat-header:hover {
+  background: #ffffff08;
+}
+
+.group-chat-header .private-chat-info {
+  flex: 1;
+}
+
+.group-chat-header .private-chat-info h2 {
+  font-size: 19px;
+}
+
+.group-chat-header .private-chat-info p {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* BERICHTEN */
 
 #messages {
   flex: 1;
@@ -394,14 +427,16 @@ input::placeholder {
   text-align: center;
 }
 
+/* DUNNE DATUMLIJNEN ZONDER TEKST */
+
 .date-separator {
-  align-self: center;
-  margin: 12px 0;
-  padding: 7px 14px;
-  border-radius: 20px;
-  background: #1b2b45;
-  color: #b7c8e3;
-  font-size: 11px;
+  align-self: stretch;
+  height: 1px;
+  margin: 12px 18px;
+  padding: 0;
+  background: #33445f;
+  border-radius: 0;
+  flex-shrink: 0;
 }
 
 .message-row {
@@ -445,6 +480,8 @@ input::placeholder {
   height: 30px;
   font-size: 12px;
 }
+
+/* BERICHTEN VERSTUREN */
 
 #message-form {
   flex-shrink: 0;
@@ -541,6 +578,8 @@ input::placeholder {
   overflow-wrap: anywhere;
 }
 
+/* PROFIEL- EN GROEPSVENSTERS */
+
 .modal {
   position: fixed;
   inset: 0;
@@ -616,53 +655,7 @@ input::placeholder {
   border: 1px solid #754057;
 }
 
-[hidden] {
-  display: none !important;
-}
-
-@media (max-width: 750px) {
-  #app {
-    padding: 8px;
-  }
-
-  #chat-section {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(120px, 35%) minmax(0, 1fr);
-    gap: 8px;
-  }
-
-  .sidebar {
-    padding: 12px;
-  }
-
-  .conversation {
-    min-height: 0;
-  }
-
-  .message-row {
-    max-width: 95%;
-  }
-
-  .composer {
-    gap: 6px;
-  }
-
-  .plus-button {
-    width: 38px;
-    height: 38px;
-  }
-
-  .composer > button[type="submit"] {
-    padding: 11px;
-    font-size: 12px;
-  }
-
-  .actions {
-    flex-direction: column;
-  }
-}
-
-/* ACCOUNTINSTELLINGEN */
+/* INSTELLINGEN */
 
 .modal-header {
   display: flex;
@@ -719,4 +712,52 @@ input::placeholder {
 .delete-account-button {
   background: #482b3a;
   border: 1px solid #754057;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* MOBIELE WEERGAVE */
+
+@media (max-width: 750px) {
+  #app {
+    padding: 8px;
+  }
+
+  #chat-section {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(120px, 35%) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .sidebar {
+    padding: 12px;
+  }
+
+  .conversation {
+    min-height: 0;
+  }
+
+  .message-row {
+    max-width: 95%;
+  }
+
+  .composer {
+    gap: 6px;
+  }
+
+  .plus-button {
+    width: 38px;
+    height: 38px;
+  }
+
+  .composer > button[type="submit"] {
+    padding: 11px;
+    font-size: 12px;
+  }
+
+  .actions {
+    flex-direction: column;
+  }
 }
