@@ -67,6 +67,8 @@ function avatarElement(profile, className = "avatar") {
 
 function updateMyAvatar() {
   const old = $("my-avatar");
+  if (!old) return;
+
   const avatar = avatarElement(currentProfile, "avatar avatar-large");
   avatar.id = "my-avatar";
   old.replaceWith(avatar);
@@ -174,10 +176,12 @@ async function signOut() {
   renderedMessageIds = new Set();
   renderedMessagesChatKey = null;
   lastRenderedMessageDate = "";
+  pendingAttachment = null;
+
   $("messages").replaceChildren();
 
   closeSettingsMenu();
-  $("profile-modal").hidden = true;
+  if ($("profile-modal")) $("profile-modal").hidden = true;
   showAuth();
 }
 
@@ -227,6 +231,7 @@ async function deleteOwnAccount() {
     renderedMessageIds = new Set();
     renderedMessagesChatKey = null;
     lastRenderedMessageDate = "";
+    pendingAttachment = null;
 
     $("messages").replaceChildren();
     closeSettingsMenu();
@@ -258,7 +263,7 @@ async function loadProfile() {
     .single();
 
   if (error) {
-        showMessage("auth-message", "Profiel laden is niet gelukt: " + error.message, true);
+    showMessage("auth-message", "Profiel laden is niet gelukt: " + error.message, true);
     return;
   }
 
@@ -427,6 +432,11 @@ async function searchUsers() {
     const item = safeElement("div", "user-item");
     const info = safeElement("div", "person-info");
 
+    info.style.display = "flex";
+    info.style.flexDirection = "row";
+    info.style.alignItems = "center";
+    info.style.gap = "12px";
+
     info.append(
       avatarElement(profile),
       safeElement("span", "", profile.username)
@@ -440,20 +450,15 @@ async function searchUsers() {
     if (friendship?.status === "accepted") {
       item.style.cursor = "pointer";
       item.append(info);
-
-      item.addEventListener("click", () => {
-        openPrivateChat(profile);
-      });
+      item.addEventListener("click", () => openPrivateChat(profile));
 
     } else if (friendship?.status === "pending") {
       const isMine = friendship.requester_id === currentUser.id;
-
       const button = safeElement(
         "button",
         "small",
         isMine ? "Verzoek verstuurd" : "Verzoek ontvangen"
       );
-
       button.disabled = true;
       item.append(info, button);
 
@@ -464,11 +469,7 @@ async function searchUsers() {
 
     } else {
       const button = safeElement("button", "small", "Toevoegen");
-
-      button.addEventListener("click", () => {
-        sendFriendRequest(profile.id);
-      });
-
+      button.addEventListener("click", () => sendFriendRequest(profile.id));
       item.append(info, button);
     }
 
@@ -508,7 +509,7 @@ async function sendFriendRequest(userId) {
   await searchUsers();
 }
 
-/* VERZOEKEN LADEN */
+/* VERZOEKEN LADEN: VRIENDEN EN GROEPEN */
 
 async function loadRequests() {
   const list = $("requests-list");
@@ -525,18 +526,24 @@ async function loadRequests() {
     return;
   }
 
-  if (!data.length) {
-    list.textContent = "Geen nieuwe verzoeken.";
-    return;
-  }
-
-  for (const request of data) {
+  for (const request of data || []) {
     const profile = await getProfile(request.requester_id);
     if (!profile) continue;
-        const item = safeElement("div", "user-item");
+
+    const item = safeElement("div", "user-item");
     const info = safeElement("div", "person-info");
-    info.append(avatarElement(profile), safeElement("span", "", profile.username));
-        const accept = safeElement("button", "small", "Accepteren");
+
+    info.style.display = "flex";
+    info.style.flexDirection = "row";
+    info.style.alignItems = "center";
+    info.style.gap = "12px";
+
+    info.append(
+      avatarElement(profile),
+      safeElement("span", "", profile.username)
+    );
+
+    const accept = safeElement("button", "small", "Accepteren");
     accept.addEventListener("click", () => handleRequest(request.id, "accept"));
 
     const reject = safeElement("button", "small secondary", "Weigeren");
@@ -544,6 +551,60 @@ async function loadRequests() {
 
     item.append(info, accept, reject);
     list.append(item);
+  }
+
+  /* GROEPSUITNODIGINGEN */
+
+  const { data: invitations, error: invitationError } = await db
+    .from("group_invitations")
+    .select("id, conversation_id, inviter_id, group_name, group_avatar_url, created_at")
+    .eq("invitee_id", currentUser.id)
+    .eq("status", "pending")
+    .order("created_at", { ascending: false });
+
+  if (invitationError) {
+    console.error("Groepsuitnodigingen laden:", invitationError);
+    if (!data?.length) {
+      list.textContent = "Groepsuitnodigingen laden is niet gelukt: " + invitationError.message;
+    }
+    return;
+  }
+
+  for (const invitation of invitations || []) {
+    const inviter = await getProfile(invitation.inviter_id);
+
+    const item = safeElement("div", "user-item");
+    const info = safeElement("div", "person-info");
+    info.style.display = "flex";
+    info.style.flexDirection = "row";
+    info.style.alignItems = "center";
+    info.style.gap = "12px";
+
+    const avatar = groupAvatarElement({
+      name: invitation.group_name,
+      group_avatar_url: invitation.group_avatar_url
+    });
+
+    const description = safeElement(
+      "div",
+      "",
+      `${inviter?.username || "Iemand"} nodigt je uit voor ${invitation.group_name || "een groep"}`
+    );
+
+    info.append(avatar, description);
+
+    const accept = safeElement("button", "small", "Accepteren");
+    accept.addEventListener("click", () => handleGroupInvitation(invitation.id, "accept"));
+
+    const reject = safeElement("button", "small secondary", "Weigeren");
+    reject.addEventListener("click", () => handleGroupInvitation(invitation.id, "reject"));
+
+    item.append(info, accept, reject);
+    list.append(item);
+  }
+
+  if (!(data || []).length && !(invitations || []).length) {
+    list.textContent = "Geen nieuwe verzoeken of groepsuitnodigingen.";
   }
 }
 
@@ -563,6 +624,33 @@ async function handleRequest(requestId, action) {
 
   if ($("search-user").value.trim().length >= 2) {
     await searchUsers();
+  }
+}
+
+/* GROEPSUITNODIGING AANVAARDEN OF WEIGEREN */
+
+async function handleGroupInvitation(invitationId, action) {
+  const functionName = action === "accept"
+    ? "accept_group_invitation"
+    : "reject_group_invitation";
+
+  const { error } = await db.rpc(functionName, {
+    p_invitation_id: invitationId
+  });
+
+  if (error) {
+    alert(
+      "Groepsuitnodiging verwerken is niet gelukt: " +
+      error.message
+    );
+    return;
+  }
+
+  await loadRequests();
+  await loadGroups();
+
+  if (action === "accept") {
+    alert("Je hebt de groepsuitnodiging aanvaard!");
   }
 }
 
@@ -609,18 +697,24 @@ async function loadFriends() {
 
     const button = safeElement("button", "friend-item");
     const info = safeElement("div", "person-info");
+
     info.style.display = "flex";
     info.style.flexDirection = "row";
     info.style.alignItems = "center";
     info.style.justifyContent = "flex-start";
     info.style.gap = "12px";
-    info.append(avatarElement(profile), safeElement("span", "", profile.username));
+
+    info.append(
+      avatarElement(profile),
+      safeElement("span", "", profile.username)
+    );
 
     button.style.display = "flex";
     button.style.flexDirection = "row";
     button.style.alignItems = "center";
     button.style.justifyContent = "flex-start";
     button.style.gap = "12px";
+
     button.append(info);
     button.addEventListener("click", () => openPrivateChat(profile));
     list.append(button);
@@ -677,19 +771,36 @@ async function openPrivateChat(friend) {
   closePlusMenu();
   await loadMessages();
 }
+
 /* GROEPSFOTO WEERGEVEN */
 
 function groupAvatarElement(group, className = "avatar") {
   const avatar = safeElement("div", className);
 
+  avatar.style.width = "42px";
+  avatar.style.height = "42px";
+  avatar.style.minWidth = "42px";
+  avatar.style.flex = "0 0 42px";
+  avatar.style.borderRadius = "50%";
+  avatar.style.overflow = "hidden";
+  avatar.style.display = "flex";
+  avatar.style.alignItems = "center";
+  avatar.style.justifyContent = "center";
+
   if (group?.group_avatar_url) {
     const img = document.createElement("img");
     img.src = group.group_avatar_url;
     img.alt = "Groepsfoto";
+    img.style.width = "100%";
+    img.style.height = "100%";
+    img.style.objectFit = "cover";
+    img.style.borderRadius = "50%";
+
     img.onerror = () => {
       avatar.replaceChildren();
       avatar.textContent = (group?.name || "G")[0].toUpperCase();
     };
+
     avatar.append(img);
   } else {
     avatar.textContent = (group?.name || "G")[0].toUpperCase();
@@ -734,15 +845,17 @@ async function loadGroups() {
 
   for (const group of groups || []) {
     const button = safeElement("button", "group-item");
+
     button.style.display = "flex";
     button.style.flexDirection = "row";
     button.style.alignItems = "center";
     button.style.justifyContent = "flex-start";
     button.style.gap = "12px";
+
     const avatar = groupAvatarElement(group);
-    avatar.style.flex = "0 0 42px";
     const name = safeElement("span", "", group.name || "Groepschat");
     name.style.textAlign = "left";
+
     button.append(avatar, name);
     button.addEventListener("click", () => openGroupChat(group));
     list.append(button);
@@ -751,7 +864,7 @@ async function loadGroups() {
   if (!groups?.length) list.textContent = "Je zit nog niet in groepen.";
 }
 
-/* GROEP MAKEN */
+/* GROEP MAKEN: VRIENDEN KRIJGEN EEN UITNODIGING */
 
 async function createGroup(event) {
   event.preventDefault();
@@ -793,21 +906,32 @@ async function createGroup(event) {
     return showMessage("group-message", "Supabase gaf geen geldig groepsresultaat terug.", true);
   }
 
-  const members = [
-    { conversation_id: group.id, user_id: authData.user.id },
-    ...selected.map(userId => ({
-      conversation_id: group.id,
-      user_id: userId
-    }))
-  ];
+  /* De maker wordt meteen lid. De gekozen vrienden worden uitgenodigd. */
 
   const { error: memberError } = await db
     .from("conversation_members")
-    .insert(members);
+    .insert({
+      conversation_id: group.id,
+      user_id: authData.user.id
+    });
 
   if (memberError) {
-    console.error("Groepsleden toevoegen:", memberError);
-    return showMessage("group-message", "De groep is aangemaakt, maar leden toevoegen is niet gelukt: " + memberError.message, true);
+    console.error("Groepsmaker toevoegen:", memberError);
+    return showMessage("group-message", "De groep is aangemaakt, maar jij toevoegen is niet gelukt: " + memberError.message, true);
+  }
+
+  const invitationErrors = [];
+
+  for (const userId of selected) {
+    const { error: inviteError } = await db.rpc("send_group_invitation", {
+      p_group_id: group.id,
+      p_user_id: userId
+    });
+
+    if (inviteError) {
+      console.error("Groepsuitnodiging:", inviteError);
+      invitationErrors.push(inviteError.message);
+    }
   }
 
   $("group-name").value = "";
@@ -818,6 +942,15 @@ async function createGroup(event) {
 
   await loadGroups();
   await openGroupChat(group);
+
+  if (invitationErrors.length) {
+    alert(
+      "De groep is aangemaakt, maar niet alle uitnodigingen konden worden verstuurd:\n" +
+      invitationErrors.join("\n")
+    );
+  } else {
+    alert("De groep is aangemaakt! Je vrienden krijgen een uitnodiging die ze eerst moeten aanvaarden.");
+  }
 }
 
 /* GROEPSGESPREK OPENEN */
@@ -828,6 +961,7 @@ async function openGroupChat(group) {
 
   const title = $("conversation-title");
   const header = safeElement("button", "group-chat-header");
+
   header.type = "button";
   header.style.display = "flex";
   header.style.flexDirection = "row";
@@ -836,13 +970,27 @@ async function openGroupChat(group) {
   header.style.justifyContent = "flex-start";
   header.style.gap = "12px";
 
+  header.style.background = "transparent";
+  header.style.backgroundColor = "transparent";
+  header.style.border = "none";
+  header.style.boxShadow = "none";
+  header.style.outline = "none";
+  header.style.color = "inherit";
+  header.style.padding = "0";
+  header.style.margin = "0";
+  header.style.font = "inherit";
+  header.style.textAlign = "left";
+  header.style.cursor = "pointer";
+  header.style.width = "auto";
+
   const avatar = groupAvatarElement(group);
   const info = safeElement("div", "private-chat-info");
 
-  avatar.style.display = "inline-flex";
   avatar.style.width = "48px";
   avatar.style.height = "48px";
+  avatar.style.minWidth = "48px";
   avatar.style.flex = "0 0 48px";
+
   info.style.display = "flex";
   info.style.flexDirection = "column";
   info.style.alignItems = "flex-start";
@@ -893,7 +1041,6 @@ function openGroupEditor() {
   closeGroupSettingsMenu();
   $("group-modal").hidden = false;
 }
-
 /* GROEPSINSTELLINGENMENU SLUITEN */
 
 function closeGroupSettingsMenu() {
@@ -1001,6 +1148,10 @@ if ($("group-avatar-file")) {
     const img = document.createElement("img");
     img.src = URL.createObjectURL(file);
     img.alt = "Nieuwe groepsfoto";
+    img.style.width = "100%";
+    img.style.height = "100%";
+    img.style.objectFit = "cover";
+    img.style.borderRadius = "50%";
     preview.append(img);
   });
 }
@@ -1215,8 +1366,10 @@ function displayMessage(message, senderProfile) {
 
 function clearPendingAttachment() {
   pendingAttachment = null;
+
   const input = $("attachment-file");
   const name = $("attachment-name");
+
   if (input) input.value = "";
   if (name) name.replaceChildren();
 }
@@ -1224,11 +1377,14 @@ function clearPendingAttachment() {
 function showPendingAttachment(file) {
   const name = $("attachment-name");
   if (!name) return;
+
   name.replaceChildren();
   name.append(document.createTextNode("Geselecteerd: " + file.name + " "));
+
   const cancel = safeElement("button", "small secondary", "Annuleren");
   cancel.type = "button";
   cancel.addEventListener("click", clearPendingAttachment);
+
   name.append(cancel);
 }
 
@@ -1242,10 +1398,14 @@ async function sendMessage(event) {
   const input = $("message-input");
   const content = input.value.trim();
   const file = pendingAttachment;
+
   if (!content && !file) return;
 
   const chatAtSend = { ...activeChat };
-  const submitButton = $("message-form").querySelector('button[type="submit"], input[type="submit"]');
+  const submitButton = $("message-form").querySelector(
+    'button[type="submit"], input[type="submit"]'
+  );
+
   if (submitButton) submitButton.disabled = true;
 
   try {
@@ -1263,6 +1423,7 @@ async function sendMessage(event) {
       if (uploadError) throw uploadError;
 
       const { data: publicData } = db.storage.from(FILE_BUCKET).getPublicUrl(path);
+
       const attachmentMessage = {
         sender_id: currentUser.id,
         content: "WASTAMA_FILE:" + JSON.stringify({
@@ -1280,7 +1441,10 @@ async function sendMessage(event) {
         attachmentMessage.group_id = chatAtSend.id;
       }
 
-      const { error: attachmentError } = await db.from("messages").insert(attachmentMessage);
+      const { error: attachmentError } = await db
+        .from("messages")
+        .insert(attachmentMessage);
+
       if (attachmentError) throw attachmentError;
     }
 
@@ -1306,9 +1470,15 @@ async function sendMessage(event) {
     clearPendingAttachment();
     closePlusMenu();
     await loadMessages();
+
   } catch (error) {
     console.error("Bericht versturen:", error);
-    alert("Bericht versturen is niet gelukt: " + (error.message || "Onbekende fout."));
+
+    alert(
+      "Bericht versturen is niet gelukt: " +
+      (error.message || "Onbekende fout.")
+    );
+
   } finally {
     if (submitButton) submitButton.disabled = false;
   }
@@ -1326,9 +1496,16 @@ function uploadAttachment(file) {
   }
 
   const allowed = [
-    "image/jpeg", "image/png", "image/webp", "image/gif",
-    "video/mp4", "video/webm", "video/quicktime",
-    "application/pdf", "text/plain", "application/msword",
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    "video/mp4",
+    "video/webm",
+    "video/quicktime",
+    "application/pdf",
+    "text/plain",
+    "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/vnd.ms-excel",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1580,6 +1757,8 @@ db.auth.onAuthStateChange((event, session) => {
     renderedMessageIds = new Set();
     renderedMessagesChatKey = null;
     lastRenderedMessageDate = "";
+    pendingAttachment = null;
+
     $("messages").replaceChildren();
 
     if (realtimeChannel) {
