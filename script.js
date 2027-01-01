@@ -718,6 +718,7 @@ async function createGroup(event) {
   event.preventDefault();
 
   const name = $("group-name").value.trim();
+
   const selected = Array.from(
     document.querySelectorAll(".group-friend-checkbox:checked")
   ).map(input => input.value);
@@ -732,7 +733,7 @@ async function createGroup(event) {
 
   showMessage("group-message", "Groep wordt aangemaakt...");
 
-  // Controleer opnieuw wie er echt is ingelogd.
+  // Controleer of de gebruiker nog ingelogd is.
   const { data: authData, error: authError } = await db.auth.getUser();
 
   if (authError || !authData.user) {
@@ -745,32 +746,37 @@ async function createGroup(event) {
 
   currentUser = authData.user;
 
-  // Maak de groep aan met de gecontroleerde gebruikers-ID.
-  const { data: group, error } = await db
-    .from("conversations")
-    .insert({
-      name: name,
-      is_group: true,
-      created_by: authData.user.id
-    })
-    .select("id, name, is_group, created_by")
-    .single();
+  // Maak de groep aan via de beveiligde Supabase-functie.
+  const { data: group, error } = await db.rpc("create_group", {
+    p_name: name
+  });
 
   if (error) {
     console.error("Groep aanmaken:", error);
 
     return showMessage(
       "group-message",
-      "Groep maken is niet gelukt: " +
-        error.message +
-        (error.code ? " (code: " + error.code + ")" : ""),
+      "Groep maken is niet gelukt: " + error.message,
+      true
+    );
+  }
+
+  if (!group || !group.id) {
+    console.error("Ongeldig groepsresultaat:", group);
+
+    return showMessage(
+      "group-message",
+      "De groep is aangemaakt, maar Supabase gaf geen geldig groepsresultaat terug.",
       true
     );
   }
 
   // Voeg de maker en de gekozen vrienden toe.
   const members = [
-    { conversation_id: group.id, user_id: authData.user.id },
+    {
+      conversation_id: group.id,
+      user_id: authData.user.id
+    },
     ...selected.map(userId => ({
       conversation_id: group.id,
       user_id: userId
@@ -785,7 +791,7 @@ async function createGroup(event) {
     console.error("Groepsleden toevoegen:", memberError);
 
     return showMessage(
-      "De groep is gemaakt, maar leden toevoegen is niet gelukt: " +
+      "De groep is aangemaakt, maar leden toevoegen is niet gelukt: " +
         memberError.message,
       true
     );
